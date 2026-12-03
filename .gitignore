@@ -1,0 +1,4 @@
+config.json
+tsnet-state/
+*.exe
+*.tmp-*
