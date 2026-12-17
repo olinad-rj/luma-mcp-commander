@@ -2,216 +2,314 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<title>Luma MCP Commander</title>
 <style>
-:root {
-  --obsidian: #090B0F;
-  --well: #10141B;
-  --card: #171D26;
-  --card-elev: #202833;
-  --card-hover: #273240;
-  --border: rgba(255, 255, 255, 0.10);
-  --border-hi: rgba(255, 255, 255, 0.15);
-  --accent: #65A9E8;
-  --accent-hover: #8CCBFF;
-  --ok: #4CC38A;
-  --amber: #EDA032;
-  --danger: #E5484D;
-  --text: #F3F5F8;
-  --text-sec: #A6AFBC;
-  --text-muted: #737F8E;
+:root{
+  --bg:#0B0E13;--surface:#121820;--surface-2:#1A212B;--surface-3:#1F2A38;
+  --border:#232B36;--border-strong:#2E3845;
+  --text:#EEF1F5;--text-2:#B7C0CC;--text-muted:#8A95A5;--text-faint:#5E6978;
+  --accent:#65A9E8;--accent-light:#8CCBFF;--accent-border:#2E4560;
+  --ok:#4CC38A;--ok-bg:rgba(76,195,138,.12);
+  --warn:#EDA032;--danger:#E5484D;--danger-text:#F2777A;
+  --mono:"Cascadia Code","Consolas",monospace;
 }
-* { box-sizing: border-box; user-select: none; }
-html, body {
-  margin: 0; padding: 0; width: 100%; height: 100%;
-  background: radial-gradient(120% 72px at 50% 0%, rgba(140, 203, 255, 0.08), transparent 100%), var(--obsidian);
-  color: var(--text);
-  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  font-size: 13px;
-  overflow: hidden;
+*{box-sizing:border-box;user-select:none}
+html,body{
+  margin:0;padding:0;width:100%;height:100%;
+  background:var(--bg);color:var(--text);
+  font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:13px;
+  overflow:hidden;
 }
-.shell {
-  width: 100%; height: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 var(--border-hi);
-  border-radius: 14px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+.app{
+  width:100%;height:100%;
+  background:var(--bg);border:1px solid var(--border);border-radius:16px;
+  display:flex;flex-direction:column;overflow:hidden;
 }
-.titlebar {
-  height: 38px;
-  padding: 0 10px 0 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-shrink: 0;
-  cursor: default;
+svg.ico{display:block;flex:none}
+.tb{
+  height:42px;padding:10px 12px 6px 16px;
+  display:flex;align-items:center;justify-content:space-between;flex:none;cursor:default;
 }
-.tb-left { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--text); }
-.tb-icon { width: 20px; height: 20px; display: grid; place-items: center; color: var(--accent-hover); }
-.tb-ver {
-  font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px;
-  background: var(--well); border: 1px solid var(--border); color: var(--text-muted);
+.tb b{font-weight:500;font-size:13px;display:flex;align-items:center;gap:8px}
+.tb b .logo-ico{color:var(--accent-light)}
+.chip{
+  font-size:11px;font-weight:400;color:var(--text-muted);
+  border:1px solid var(--border);border-radius:99px;padding:1px 8px;
 }
-.tb-btns { display: flex; gap: 4px; }
-.tb-btn {
-  width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent;
-  color: var(--text-sec); font-size: 14px; display: grid; place-items: center; cursor: pointer;
-  padding: 0; box-shadow: none;
+.wb{display:flex;gap:2px}
+.ib{
+  width:26px;height:26px;border:0;border-radius:6px;background:transparent;
+  color:var(--text-muted);display:grid;place-items:center;cursor:pointer;padding:0;
+  transition:background .15s,color .15s;
 }
-.tb-btn:hover { background: var(--card-elev); color: var(--text); }
-.tb-btn.close:hover { background: rgba(220, 68, 68, 0.78); color: #fff; }
+.ib:hover{background:var(--surface-2);color:var(--text)}
+.ib.close:hover{background:#DC4444;color:#fff}
+.ib.copied{color:var(--ok)}
 
-.content {
-  flex: 1; min-height: 0;
-  padding: 2px 12px 12px;
-  display: flex; flex-direction: column; gap: 10px;
-}
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 var(--border-hi), 0 3px 10px rgba(0, 0, 0, 0.25);
-  border-radius: 16px;
-  padding: 12px 14px;
-}
-.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.status-row { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); transition: .2s; }
-.dot.online { background: var(--ok); box-shadow: 0 0 8px rgba(76, 195, 138, 0.6); }
-.dot.starting, .dot.auth_needed { background: var(--amber); box-shadow: 0 0 8px rgba(237, 160, 50, 0.6); }
-.dot.error { background: var(--danger); box-shadow: 0 0 8px rgba(229, 72, 77, 0.6); }
-.badge {
-  font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 99px;
-  background: var(--well); border: 1px solid var(--border); color: var(--text-sec);
-}
-.badge.online { color: var(--ok); border-color: rgba(76, 195, 138, 0.35); }
-.badge.auth_needed { color: var(--amber); border-color: rgba(237, 160, 50, 0.35); }
-.badge.error { color: #F2777A; border-color: rgba(229, 72, 77, 0.35); }
+.body{flex:1;min-height:0;padding:6px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
 
-.actions { display: flex; gap: 7px; }
-button.btn {
-  border: 1px solid var(--border); border-radius: 12px; padding: 7px 11px;
-  font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
-  background: var(--card-elev); color: var(--text);
-  box-shadow: inset 0 1px 0 var(--border-hi);
-  transition: background .15s, border-color .15s, opacity .15s;
+.hero-card{display:flex;flex-direction:column;gap:10px}
+.hero{display:flex;align-items:center;gap:14px}
+.ring{
+  width:44px;height:44px;flex:none;border-radius:50%;
+  border:2px solid #737F8E;color:#737F8E;
+  display:grid;place-items:center;transition:.15s;
 }
-button.btn:hover:not(:disabled) { background: var(--card-hover); border-color: rgba(255,255,255,0.18); }
-button.btn.primary { background: var(--accent); color: var(--obsidian); border-color: transparent; flex: 1; }
-button.btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
-button.btn.danger:hover:not(:disabled) { background: rgba(229, 72, 77, 0.22); border-color: rgba(229, 72, 77, 0.45); color: #F2777A; }
-button.btn:disabled { opacity: 0.35; cursor: default; }
-button.btn.mini { padding: 3px 9px; border-radius: 9px; font-size: 11px; color: var(--text-sec); }
+.hero .t{flex:1;min-width:0}
+.hero .t .l1{font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px}
+.hero .t .l2{
+  font-size:12px;color:var(--text-muted);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pill{
+  font-size:11px;font-weight:400;padding:1px 8px;border-radius:99px;
+  color:var(--ok);background:var(--ok-bg);
+}
+[data-state=online] .ring{border-color:var(--ok);color:var(--ok);box-shadow:0 0 8px rgba(76,195,138,.6)}
+[data-state=starting] .ring,[data-state=auth] .ring{border-color:var(--warn);color:var(--warn)}
+[data-state=error] .ring{border-color:var(--danger);color:var(--danger-text)}
+[data-state=stopped] .pill,[data-state=starting] .pill,[data-state=auth] .pill,[data-state=error] .pill{display:none}
 
-.sec-title { font-size: 12px; font-weight: 600; color: var(--text-sec); margin-bottom: 8px; }
-.field { margin-bottom: 7px; }
-.field:last-child { margin-bottom: 0; }
-.field label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
-.input-row { display: flex; gap: 6px; }
-input {
-  flex: 1; min-width: 0; background: var(--well); color: var(--text);
-  border: 1px solid var(--border); border-radius: 10px; padding: 6px 9px;
-  font-family: "Cascadia Code", "Consolas", monospace; font-size: 11.5px; outline: none;
-  user-select: text;
+.auth-bar{
+  display:none;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px 10px;border-radius:10px;
+  background:rgba(237,160,50,.10);border:1px solid rgba(237,160,50,.32);
+  font-size:12px;color:var(--warn);
 }
-input:focus { border-color: rgba(140, 203, 255, 0.45); }
-.copy-btn, button.btn.copy-btn { flex: 0 0 auto; width: 66px; padding: 5px 10px; border-radius: 10px; font-size: 11.5px; }
+[data-state=auth] .auth-bar{display:flex}
+.btn-warn{
+  border:1px solid rgba(237,160,50,.45);background:rgba(237,160,50,.16);color:var(--warn);
+  border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;font-weight:500;
+  cursor:pointer;white-space:nowrap;transition:background .15s;
+}
+.btn-warn:hover{background:rgba(237,160,50,.26)}
 
-.log-card { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.log-tools { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.log-box {
-  flex: 1; min-height: 150px; background: var(--well); border: 1px solid var(--border); border-radius: 12px;
-  padding: 9px 11px; font-family: "Cascadia Code", "Consolas", monospace; font-size: 11.5px;
-  line-height: 1.5; color: var(--text-sec); overflow-y: auto; white-space: pre-wrap;
-  word-break: break-word; overflow-wrap: anywhere; user-select: text; cursor: text;
+.btn{
+  border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);
+  border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:400;
+  display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+  transition:background .15s,border-color .15s;flex:none;
 }
-.log-box::-webkit-scrollbar { width: 7px; }
-.log-box::-webkit-scrollbar-track { background: transparent; }
-.log-box::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
-.log-box::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
-.log-line { user-select: text; padding: 1px 0; }
-.log-line.err { color: #F2777A; }
-.log-line.ok { color: var(--ok); }
-.log-line.tool { color: var(--accent-hover); }
-.log-ts { color: var(--text-muted); user-select: text; }
+.btn:hover{background:#273240}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:500}
+.btn.p:hover{background:var(--accent-light);border-color:var(--accent-light)}
+.btn.d{color:var(--danger-text)}
+.btn.d:hover{background:rgba(229,72,77,.18);border-color:rgba(229,72,77,.45)}
+
+.lbl{font-size:11px;font-weight:400;color:var(--text-muted);margin-bottom:6px;display:flex;justify-content:space-between}
+.lbl .main{color:var(--accent-light)}
+.row{display:flex;gap:6px}
+.in{
+  flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);
+  border-radius:10px;padding:8px 10px;font:11.5px var(--mono);color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text;outline:none;
+  transition:border-color .15s;
+}
+.in:focus{border-color:rgba(140,203,255,.45)}
+.help{font-size:11.5px;color:var(--text-muted);margin-top:8px;display:flex;align-items:center;gap:6px}
+.adv{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.advh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted)}
+.advh button{
+  background:none;border:0;font:inherit;color:inherit;
+  display:flex;align-items:center;gap:6px;cursor:pointer;padding:0;
+}
+.advh .chev{transition:transform .15s}
+.adv.open .advh .chev{transform:rotate(180deg)}
+.advh .rot{color:var(--warn)}
+.advb{display:none}
+.adv.open .advb{display:block}
+.mini{display:flex;align-items:center;gap:8px;margin-top:8px}
+.mini .k{width:58px;flex:none;font-size:11px;color:var(--text-muted)}
+.mini .in{padding:5px 9px;font-size:11px}
+.sq{
+  width:30px;height:30px;flex:none;border:1px solid var(--border-strong);border-radius:8px;
+  background:var(--surface-2);color:var(--text-2);display:grid;place-items:center;
+  cursor:pointer;padding:0;transition:background .15s,color .15s;
+}
+.sq:hover{background:#273240;color:var(--text)}
+.sq.copied{color:var(--ok);border-color:rgba(76,195,138,.45)}
+
+.act{flex:1;min-height:0;display:flex;flex-direction:column}
+.acth{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.acth b{font-weight:500;font-size:12.5px;display:flex;align-items:center;gap:7px}
+.live{width:6px;height:6px;border-radius:50%;background:#737F8E;transition:.15s}
+[data-state=online] .live{background:var(--ok);box-shadow:0 0 8px rgba(76,195,138,.6)}
+[data-state=starting] .live,[data-state=auth] .live{background:var(--warn)}
+[data-state=error] .live{background:var(--danger)}
+.flt{display:flex;gap:6px;margin-bottom:8px}
+.f{
+  font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--border);
+  background:none;color:var(--text-muted);cursor:pointer;font-family:inherit;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.f.on{background:var(--surface-3);color:var(--accent-light);border-color:var(--accent-border)}
+.log{
+  flex:1;min-height:0;background:var(--bg);border:1px solid var(--border);border-radius:10px;
+  padding:8px 10px;font:11px/1.7 var(--mono);color:var(--text-2);
+  overflow-y:auto;user-select:text;cursor:text;white-space:pre-wrap;
+  word-break:break-word;overflow-wrap:anywhere;
+}
+.log::-webkit-scrollbar{width:7px}
+.log::-webkit-scrollbar-track{background:transparent}
+.log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
+.log::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.24)}
+.log-line{user-select:text}
+.log .ts{color:var(--text-faint);margin-right:8px;user-select:text}
+.log .ok{color:var(--ok)}.log .tool{color:var(--accent-light)}.log .err{color:var(--danger-text)}
 </style>
 </head>
 <body>
-<div class="shell">
-  <div class="titlebar" onmousedown="if(!event.target.closest('button')) window.dragWindow && window.dragWindow()">
-    <div class="tb-left">
-      <span class="tb-icon">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>
-        </svg>
-      </span>
+<div class="app" id="app" data-state="stopped">
+  <div class="tb" onmousedown="if(!event.target.closest('button')) window.dragWindow && window.dragWindow()">
+    <b>
+      <svg class="ico logo-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>
+      </svg>
       <span>Luma MCP Commander</span>
-      <span id="toolBadge" class="tb-ver">v2.0</span>
-    </div>
-    <div class="tb-btns">
-      <button class="tb-btn" onclick="window.minimizeWindow && window.minimizeWindow()" title="Minimizar">—</button>
-      <button class="tb-btn close" onclick="window.closeWindow && window.closeWindow()" title="Fechar">×</button>
+      <span class="chip" id="toolChip">23 tools</span>
+    </b>
+    <div class="wb">
+      <button class="ib" title="Minimizar" onclick="window.minimizeWindow && window.minimizeWindow()">
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+      <button class="ib close" title="Fechar" onclick="window.closeWindow && window.closeWindow()">
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6l-12 12M6 6l12 12"/></svg>
+      </button>
     </div>
   </div>
 
-  <div class="content">
-    <div class="card">
-      <div class="head">
-        <div class="status-row">
-          <span id="dot" class="dot"></span>
-          <span id="statusTxt">Servidor MCP</span>
+  <div class="body">
+    <div class="card hero-card">
+      <div class="hero">
+        <div class="ring">
+          <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1 -5 -5l1.5 -1.5z"/>
+            <path d="M17 12l-5 -5l1.5 -1.5a3.536 3.536 0 1 1 5 5l-1.5 1.5z"/>
+            <path d="M3 21l2.5 -2.5M18.5 5.5l2.5 -2.5M10 11l-2 2M13 14l-2 2"/>
+          </svg>
         </div>
-        <span id="badge" class="badge">Parado</span>
+        <div class="t">
+          <div class="l1"><span id="stTxt">Servidor parado</span><span class="pill">Funnel ativo</span></div>
+          <div class="l2" id="stSub">Pronto para iniciar</div>
+        </div>
+        <button class="btn p" id="toggle" onclick="onToggle()">
+          <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13 -8z"/></svg>
+          <span>Iniciar</span>
+        </button>
       </div>
-      <div class="actions">
-        <button id="btnStart" class="btn primary" onclick="onStart()">Iniciar MCP</button>
-        <button id="btnStop" class="btn danger" onclick="onStop()">Parar MCP</button>
-        <button id="btnLogin" class="btn" onclick="onLogin()">Login Tailscale</button>
+      <div class="auth-bar" id="authBar">
+        <span>Autentique o dispositivo no Tailscale</span>
+        <button class="btn-warn" onclick="onLogin()">Entrar no Tailscale</button>
       </div>
     </div>
 
     <div class="card">
-      <div class="sec-title">Conexão Remota · Tailscale Funnel</div>
-      <div class="field">
-        <label style="color: var(--accent-hover); font-weight: 600;">URL do Conector (Use esta no ChatGPT / Claude / Gemini)</label>
-        <div class="input-row">
-          <input id="uTok" readonly placeholder="Inicie o MCP para gerar a URL...">
-          <button class="btn primary copy-btn" onclick="cp('uTok', this)">Copiar</button>
-        </div>
+      <div class="lbl"><span class="main">URL do conector</span><span>ChatGPT · Claude · Gemini</span></div>
+      <div class="row">
+        <input class="in" id="uTok" readonly placeholder="Inicie o servidor para gerar a URL...">
+        <button class="btn p" onclick="copyField('uTok', this)">
+          <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          <span>Copiar</span>
+        </button>
       </div>
-      <div class="field">
-        <label>URL OAuth2 (Opcional — sem token na URL)</label>
-        <div class="input-row">
-          <input id="uOauth" readonly placeholder="Inicie o MCP para gerar a URL...">
-          <button class="btn copy-btn" onclick="cp('uOauth', this)">Copiar</button>
-        </div>
+      <div class="help">
+        <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>
+        <span>Contém o token. Não compartilhe.</span>
       </div>
-      <div class="field">
-        <label>Bearer Token</label>
-        <div class="input-row">
-          <input id="bTok" readonly>
-          <button class="btn copy-btn" onclick="cp('bTok', this)">Copiar</button>
+
+      <div class="adv" id="adv">
+        <div class="advh">
+          <button id="advBtn" onclick="document.getElementById('adv').classList.toggle('open')">
+            <svg class="ico chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></svg>
+            <span>Opções avançadas</span>
+          </button>
+          <button class="rot" id="rot" onclick="onRotate(this)">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+            <span>Gerar nova URL</span>
+          </button>
+        </div>
+        <div class="advb">
+          <div class="mini">
+            <span class="k">OAuth2</span>
+            <input class="in" id="uOauth" readonly placeholder="Inicie o servidor...">
+            <button class="sq" title="Copiar" onclick="copyField('uOauth', this)">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            </button>
+          </div>
+          <div class="mini">
+            <span class="k">Bearer</span>
+            <input class="in" id="bTok" readonly type="password">
+            <button class="sq" id="eye" title="Mostrar" onclick="toggleEye(this)">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg>
+            </button>
+            <button class="sq" title="Copiar" onclick="copyField('bTok', this)">
+              <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            </button>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="card log-card">
-      <div class="head" style="margin-bottom: 8px;">
-        <div class="sec-title" style="margin-bottom: 0;">Atividade</div>
-        <div class="log-tools">
-          <button id="btnCopyLog" class="btn mini" onclick="copyLogs(this)">Copiar</button>
-          <button class="btn mini" onclick="onClearLogs()">Limpar</button>
-          <button id="btnExpand" class="btn mini" onclick="onExpand()">Expandir</button>
-          <button id="btnRotate" class="btn mini" style="color:var(--text-muted);" onclick="onRotate(this)">Trocar URL</button>
+    <div class="card act">
+      <div class="acth">
+        <b><span class="live"></span>Atividade</b>
+        <div class="wb">
+          <button class="ib" id="cpLog" title="Copiar log" onclick="copyLogs(this)">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          </button>
+          <button class="ib" id="clLog" title="Limpar" onclick="onClearLogs()">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+          </button>
+          <button class="ib" id="expLog" title="Expandir" onclick="onExpand()">
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4l4 0l0 4M14 10l6 -6M8 20l-4 0l0 -4M4 20l6 -6M16 20l4 0l0 -4M14 14l6 6M8 4l-4 0l0 4M4 4l6 6"/></svg>
+          </button>
         </div>
       </div>
-      <div id="log" class="log-box" tabindex="0">Pronto. Clique em 'Iniciar MCP' para conectar.</div>
+      <div class="flt">
+        <button class="f on" data-f="all" onclick="setFilter('all', this)">Tudo</button>
+        <button class="f" data-f="tool" onclick="setFilter('tool', this)">Tools</button>
+        <button class="f" data-f="err" onclick="setFilter('err', this)">Erros</button>
+      </div>
+      <div class="log" id="log" tabindex="0"></div>
     </div>
   </div>
 </div>
 
 <script>
-let rawLogs = "Pronto. Clique em 'Iniciar MCP' para conectar.";
+const $ = s => document.querySelector(s);
+const icoPlay = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13 -8z"/></svg>';
+const icoStop = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const icoMax = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4l4 0l0 4M14 10l6 -6M8 20l-4 0l0 -4M4 20l6 -6M16 20l4 0l0 -4M14 14l6 6M8 4l-4 0l0 4M4 4l6 6"/></svg>';
+const icoMin = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l4 0l0 -4M3 3l6 6M5 15l4 0l0 4M3 21l6 -6M19 9l-4 0l0 -4M15 9l6 -6M19 15l-4 0l0 4M15 15l6 6"/></svg>';
+const icoEye = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg>';
+const icoEyeOff = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87"/><path d="M3 3l18 18"/></svg>';
+
+let rawLogs = '';
+let filter = 'all';
+let isRunning = false;
+
+const labels = {
+  stopped: 'Servidor parado',
+  starting: 'Conectando…',
+  auth: 'Login pendente',
+  online: 'Servidor online',
+  error: 'Erro'
+};
+
+function mapState(s) {
+  if (!s.running) return 'stopped';
+  if (s.tunnelState === 'auth_needed') return 'auth';
+  if (s.tunnelState === 'starting' || s.tunnelState === 'online' || s.tunnelState === 'error') return s.tunnelState;
+  return 'stopped';
+}
+
+function classifyLine(line) {
+  if (line.includes('ERRO') || line.includes('Erro')) return 'err';
+  if (line.includes('Online!')) return 'ok';
+  if (line.includes('tool:')) return 'tool';
+  return '';
+}
 
 function hasLogSelection(logEl) {
   const sel = window.getSelection();
@@ -219,120 +317,158 @@ function hasLogSelection(logEl) {
   return logEl.contains(sel.anchorNode) || logEl.contains(sel.focusNode);
 }
 
-function renderLogs(logEl, text) {
-  const nearBottom = (logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight) < 28;
-  const lines = (text || '').split('\n');
-  logEl.innerHTML = '';
-  for (const line of lines) {
-    const div = document.createElement('div');
-    let cls = 'log-line';
-    if (line.includes('ERRO') || line.includes('Erro')) cls += ' err';
-    else if (line.includes('Online!')) cls += ' ok';
-    else if (line.includes('tool:')) cls += ' tool';
-    div.className = cls;
+function filteredLines() {
+  const list = (rawLogs || '').split('\n').filter(Boolean);
+  return list.filter(line => {
+    const cls = classifyLine(line);
+    if (filter === 'tool') return cls === 'tool';
+    if (filter === 'err') return cls === 'err';
+    return true;
+  });
+}
 
-    const m = line.match(/^(\[\d{2}:\d{2}:\d{2}\]\s*)(.*)$/);
+function renderLogs() {
+  const logEl = $('#log');
+  if (hasLogSelection(logEl)) return;
+  const nearBottom = (logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight) < 28;
+  logEl.innerHTML = '';
+  const items = filteredLines();
+  if (items.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'log-line';
+    empty.style.color = 'var(--text-faint)';
+    empty.textContent = filter === 'all' ? "Pronto. Clique em 'Iniciar' para conectar." : 'Sem registros neste filtro.';
+    logEl.appendChild(empty);
+    return;
+  }
+  for (const line of items) {
+    const div = document.createElement('div');
+    const cls = classifyLine(line);
+    div.className = 'log-line' + (cls ? ' ' + cls : '');
+    const m = line.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/);
     if (m) {
       const ts = document.createElement('span');
-      ts.className = 'log-ts';
+      ts.className = 'ts';
       ts.textContent = m[1];
-      div.appendChild(ts);
-      div.appendChild(document.createTextNode(m[2]));
+      div.append(ts, m[2]);
     } else {
       div.textContent = line;
     }
     logEl.appendChild(div);
   }
-  if (nearBottom) {
-    logEl.scrollTop = logEl.scrollHeight;
-  }
+  if (nearBottom) logEl.scrollTop = logEl.scrollHeight;
 }
 
 async function refresh() {
   if (!window.getState) return;
   const s = await window.getState();
-  const dot = document.getElementById('dot');
-  const badge = document.getElementById('badge');
-  const st = s.running ? s.tunnelState : 'stopped';
-  dot.className = 'dot ' + st;
-  badge.className = 'badge ' + st;
-  const labels = {
-    stopped: 'Parado',
-    starting: 'Conectando...',
-    auth_needed: 'Login pendente',
-    online: 'Online',
-    error: 'Erro'
-  };
-  badge.textContent = labels[st] || st;
-  document.getElementById('btnStart').disabled = !!s.running;
-  document.getElementById('btnStop').disabled = !s.running;
-  const btnLogin = document.getElementById('btnLogin');
-  btnLogin.disabled = !s.authUrl;
-  btnLogin.className = s.authUrl ? 'btn primary' : 'btn';
-  if (s.toolCount) {
-    document.getElementById('toolBadge').textContent = 'v2.0 · ' + s.toolCount + ' tools';
-  }
-  document.getElementById('btnExpand').textContent = s.expanded ? 'Compactar' : 'Expandir';
+  isRunning = !!s.running;
+  const st = mapState(s);
+  $('#app').dataset.state = st;
+  $('#stTxt').textContent = labels[st] || st;
 
-  document.getElementById('uOauth').value = s.mcpUrl || '';
-  document.getElementById('uTok').value = s.tokenUrl || '';
-  document.getElementById('bTok').value = s.token || '';
+  let sub = 'Pronto para iniciar';
+  if (st === 'online') sub = (s.publicUrl || s.mcpUrl || '').replace(/^https?:\/\//, '').replace(/\/mcp$/, '');
+  else if (st === 'starting') sub = 'Estabelecendo túnel Tailscale…';
+  else if (st === 'auth') sub = 'Aguardando autenticação no navegador';
+  else if (st === 'error') sub = s.error || 'Falha ao iniciar servidor';
+  $('#stSub').textContent = sub;
 
-  rawLogs = s.logs || "Pronto. Clique em 'Iniciar MCP' para conectar.";
-  const logEl = document.getElementById('log');
-  if (!hasLogSelection(logEl)) {
-    renderLogs(logEl, rawLogs);
-  }
+  const tgl = $('#toggle');
+  const active = st === 'online' || st === 'starting' || st === 'auth';
+  tgl.className = 'btn ' + (active ? 'd' : 'p');
+  tgl.innerHTML = (active ? icoStop : icoPlay) + '<span>' + (active ? 'Parar' : 'Iniciar') + '</span>';
+
+  if (s.toolCount) $('#toolChip').textContent = s.toolCount + ' tools';
+  const expBtn = $('#expLog');
+  expBtn.innerHTML = s.expanded ? icoMin : icoMax;
+  expBtn.title = s.expanded ? 'Compactar' : 'Expandir';
+
+  $('#uTok').value = s.tokenUrl || '';
+  $('#uOauth').value = s.mcpUrl || '';
+  $('#bTok').value = s.token || '';
+
+  rawLogs = s.logs || '';
+  renderLogs();
 }
 window.__refresh = refresh;
 
-async function onStart() { await window.startMCP(); refresh(); }
-async function onStop() { await window.stopMCP(); refresh(); }
+async function onToggle() {
+  if (isRunning) await window.stopMCP();
+  else await window.startMCP();
+  refresh();
+}
 async function onLogin() { await window.loginTailscale(); }
 async function onClearLogs() { if (window.clearLogs) await window.clearLogs(); refresh(); }
 async function onExpand() { if (window.toggleExpand) await window.toggleExpand(); refresh(); }
 
-async function copyLogs(btn) {
-  const logEl = document.getElementById('log');
-  const sel = window.getSelection();
-  const selected = (sel && !sel.isCollapsed && hasLogSelection(logEl)) ? sel.toString() : '';
-  const text = selected || rawLogs;
-  if (!text) return;
-  await window.copyText(text);
-  const old = btn.textContent;
-  btn.textContent = 'Copiado';
-  setTimeout(() => btn.textContent = old, 1200);
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.f').forEach(x => x.classList.remove('on'));
+  btn.classList.add('on');
+  renderLogs();
 }
 
-let rotateTimer = null;
+function toggleEye(btn) {
+  const inp = $('#bTok');
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  btn.innerHTML = show ? icoEyeOff : icoEye;
+  btn.title = show ? 'Ocultar' : 'Mostrar';
+}
+
+async function copyTextSafe(val) {
+  if (!val) return;
+  if (window.copyText) await window.copyText(val);
+  else if (navigator.clipboard) await navigator.clipboard.writeText(val);
+}
+
+async function copyField(id, btn) {
+  const val = document.getElementById(id).value;
+  if (!val) return;
+  await copyTextSafe(val);
+  const span = btn.querySelector('span');
+  if (span) {
+    const old = span.textContent;
+    span.textContent = 'Copiado';
+    setTimeout(() => span.textContent = old, 1200);
+  } else {
+    btn.classList.add('copied');
+    setTimeout(() => btn.classList.remove('copied'), 1200);
+  }
+}
+
+async function copyLogs(btn) {
+  const logEl = $('#log');
+  const sel = window.getSelection();
+  const selected = (sel && !sel.isCollapsed && hasLogSelection(logEl)) ? sel.toString() : '';
+  const text = selected || filteredLines().join('\n');
+  if (!text) return;
+  await copyTextSafe(text);
+  btn.classList.add('copied');
+  setTimeout(() => btn.classList.remove('copied'), 1200);
+}
+
+let rt = null;
 async function onRotate(btn) {
+  const span = btn.querySelector('span');
   if (btn.dataset.armed !== '1') {
     btn.dataset.armed = '1';
-    btn.textContent = 'Confirmar?';
-    btn.style.color = 'var(--amber)';
-    clearTimeout(rotateTimer);
-    rotateTimer = setTimeout(() => {
+    span.textContent = 'Confirmar?';
+    clearTimeout(rt);
+    rt = setTimeout(() => {
       btn.dataset.armed = '';
-      btn.textContent = 'Trocar URL';
-      btn.style.color = 'var(--text-muted)';
+      span.textContent = 'Gerar nova URL';
     }, 3500);
     return;
   }
-  clearTimeout(rotateTimer);
+  clearTimeout(rt);
   btn.dataset.armed = '';
-  btn.textContent = 'Trocar URL';
-  btn.style.color = 'var(--text-muted)';
+  span.textContent = 'Gerar nova URL';
   await window.rotateToken();
   refresh();
 }
-async function cp(id, btn) {
-  const val = document.getElementById(id).value;
-  if (!val) return;
-  await window.copyText(val);
-  const old = btn.textContent;
-  btn.textContent = 'Copiado';
-  setTimeout(() => btn.textContent = old, 1200);
-}
+
 window.addEventListener('DOMContentLoaded', refresh);
 </script>
 </body>

@@ -35,6 +35,7 @@ type UIState struct {
 	Running     bool   `json:"running"`
 	TunnelState string `json:"tunnelState"`
 	AuthURL     string `json:"authUrl"`
+	PublicURL   string `json:"publicUrl"`
 	MCPURL      string `json:"mcpUrl"`
 	TokenURL    string `json:"tokenUrl"`
 	Token       string `json:"token"`
@@ -80,7 +81,7 @@ func (ui *NativeUI) getLogText() string {
 	ui.logMu.Lock()
 	defer ui.logMu.Unlock()
 	if len(ui.logs) == 0 {
-		return "Pronto. Clique em 'Iniciar MCP' para conectar."
+		return ""
 	}
 	return strings.Join(ui.logs, "\n")
 }
@@ -111,14 +112,14 @@ func applyLumaWindowChrome(hwnd uintptr, w, h int) {
 	margins := [4]int32{-1, -1, -1, -1}
 	_, _, _ = procDwmExtendFrame.Call(hwnd, uintptr(unsafe.Pointer(&margins[0])))
 
-	rgn, _, _ := procCreateRoundRectRgnU.Call(0, 0, uintptr(w+1), uintptr(h+1), 24, 24)
+	rgn, _, _ := procCreateRoundRectRgnU.Call(0, 0, uintptr(w+1), uintptr(h+1), 32, 32)
 	_, _, _ = procSetWindowRgnUI.Call(hwnd, rgn, 1)
 }
 
 func runNativeUI(app *AppController) {
 	const (
-		compactW, compactH   = 440, 600
-		expandedW, expandedH = 640, 760
+		compactW, compactH   = 420, 600
+		expandedW, expandedH = 620, 760
 	)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
@@ -165,6 +166,7 @@ func runNativeUI(app *AppController) {
 			Running:     app.IsRunning(),
 			TunnelState: st.State,
 			AuthURL:     st.AuthURL,
+			PublicURL:   st.PublicURL,
 			MCPURL:      st.MCPURL,
 			TokenURL:    st.TokenURL,
 			Token:       app.cfg.Token,
