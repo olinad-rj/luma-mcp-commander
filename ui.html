@@ -49,6 +49,10 @@ html, body {
 }
 .tb-left { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--text); }
 .tb-icon { width: 20px; height: 20px; display: grid; place-items: center; color: var(--accent-hover); }
+.tb-ver {
+  font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 99px;
+  background: var(--well); border: 1px solid var(--border); color: var(--text-muted);
+}
 .tb-btns { display: flex; gap: 4px; }
 .tb-btn {
   width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent;
@@ -70,7 +74,7 @@ html, body {
   border-radius: 16px;
   padding: 12px 14px;
 }
-.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .status-row { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); transition: .2s; }
 .dot.online { background: var(--ok); box-shadow: 0 0 8px rgba(76, 195, 138, 0.6); }
@@ -97,6 +101,7 @@ button.btn.primary { background: var(--accent); color: var(--obsidian); border-c
 button.btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
 button.btn.danger:hover:not(:disabled) { background: rgba(229, 72, 77, 0.22); border-color: rgba(229, 72, 77, 0.45); color: #F2777A; }
 button.btn:disabled { opacity: 0.35; cursor: default; }
+button.btn.mini { padding: 3px 9px; border-radius: 9px; font-size: 11px; color: var(--text-sec); }
 
 .sec-title { font-size: 12px; font-weight: 600; color: var(--text-sec); margin-bottom: 8px; }
 .field { margin-bottom: 7px; }
@@ -113,12 +118,22 @@ input:focus { border-color: rgba(140, 203, 255, 0.45); }
 .copy-btn, button.btn.copy-btn { flex: 0 0 auto; width: 66px; padding: 5px 10px; border-radius: 10px; font-size: 11.5px; }
 
 .log-card { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.log-tools { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .log-box {
-  flex: 1; min-height: 0; background: var(--well); border: 1px solid var(--border); border-radius: 12px;
-  padding: 8px 10px; font-family: "Cascadia Code", "Consolas", monospace; font-size: 11px;
-  line-height: 1.45; color: var(--text-sec); overflow-y: auto; white-space: pre-wrap; user-select: text;
+  flex: 1; min-height: 150px; background: var(--well); border: 1px solid var(--border); border-radius: 12px;
+  padding: 9px 11px; font-family: "Cascadia Code", "Consolas", monospace; font-size: 11.5px;
+  line-height: 1.5; color: var(--text-sec); overflow-y: auto; white-space: pre-wrap;
+  word-break: break-word; overflow-wrap: anywhere; user-select: text; cursor: text;
 }
-.log-box::-webkit-scrollbar { width: 0; }
+.log-box::-webkit-scrollbar { width: 7px; }
+.log-box::-webkit-scrollbar-track { background: transparent; }
+.log-box::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+.log-box::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+.log-line { user-select: text; padding: 1px 0; }
+.log-line.err { color: #F2777A; }
+.log-line.ok { color: var(--ok); }
+.log-line.tool { color: var(--accent-hover); }
+.log-ts { color: var(--text-muted); user-select: text; }
 </style>
 </head>
 <body>
@@ -131,6 +146,7 @@ input:focus { border-color: rgba(140, 203, 255, 0.45); }
         </svg>
       </span>
       <span>Luma MCP Commander</span>
+      <span id="toolBadge" class="tb-ver">v2.0</span>
     </div>
     <div class="tb-btns">
       <button class="tb-btn" onclick="window.minimizeWindow && window.minimizeWindow()" title="Minimizar">—</button>
@@ -182,14 +198,56 @@ input:focus { border-color: rgba(140, 203, 255, 0.45); }
     <div class="card log-card">
       <div class="head" style="margin-bottom: 8px;">
         <div class="sec-title" style="margin-bottom: 0;">Atividade</div>
-        <button id="btnRotate" class="btn" style="padding:3px 10px;font-size:11px;color:var(--text-muted);" onclick="onRotate(this)">Trocar URL</button>
+        <div class="log-tools">
+          <button id="btnCopyLog" class="btn mini" onclick="copyLogs(this)">Copiar</button>
+          <button class="btn mini" onclick="onClearLogs()">Limpar</button>
+          <button id="btnExpand" class="btn mini" onclick="onExpand()">Expandir</button>
+          <button id="btnRotate" class="btn mini" style="color:var(--text-muted);" onclick="onRotate(this)">Trocar URL</button>
+        </div>
       </div>
-      <div id="log" class="log-box">Pronto. Clique em 'Iniciar MCP' para conectar.</div>
+      <div id="log" class="log-box" tabindex="0">Pronto. Clique em 'Iniciar MCP' para conectar.</div>
     </div>
   </div>
 </div>
 
 <script>
+let rawLogs = "Pronto. Clique em 'Iniciar MCP' para conectar.";
+
+function hasLogSelection(logEl) {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.toString()) return false;
+  return logEl.contains(sel.anchorNode) || logEl.contains(sel.focusNode);
+}
+
+function renderLogs(logEl, text) {
+  const nearBottom = (logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight) < 28;
+  const lines = (text || '').split('\n');
+  logEl.innerHTML = '';
+  for (const line of lines) {
+    const div = document.createElement('div');
+    let cls = 'log-line';
+    if (line.includes('ERRO') || line.includes('Erro')) cls += ' err';
+    else if (line.includes('Online!')) cls += ' ok';
+    else if (line.includes('tool:')) cls += ' tool';
+    div.className = cls;
+
+    const m = line.match(/^(\[\d{2}:\d{2}:\d{2}\]\s*)(.*)$/);
+    if (m) {
+      const ts = document.createElement('span');
+      ts.className = 'log-ts';
+      ts.textContent = m[1];
+      div.appendChild(ts);
+      div.appendChild(document.createTextNode(m[2]));
+    } else {
+      div.textContent = line;
+    }
+    logEl.appendChild(div);
+  }
+  if (nearBottom) {
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+}
+
 async function refresh() {
   if (!window.getState) return;
   const s = await window.getState();
@@ -211,24 +269,46 @@ async function refresh() {
   const btnLogin = document.getElementById('btnLogin');
   btnLogin.disabled = !s.authUrl;
   btnLogin.className = s.authUrl ? 'btn primary' : 'btn';
+  if (s.toolCount) {
+    document.getElementById('toolBadge').textContent = 'v2.0 · ' + s.toolCount + ' tools';
+  }
+  document.getElementById('btnExpand').textContent = s.expanded ? 'Compactar' : 'Expandir';
 
   document.getElementById('uOauth').value = s.mcpUrl || '';
   document.getElementById('uTok').value = s.tokenUrl || '';
   document.getElementById('bTok').value = s.token || '';
+
+  rawLogs = s.logs || "Pronto. Clique em 'Iniciar MCP' para conectar.";
   const logEl = document.getElementById('log');
-  logEl.textContent = s.logs || "Pronto. Clique em 'Iniciar MCP' para conectar.";
-  logEl.scrollTop = logEl.scrollHeight;
+  if (!hasLogSelection(logEl)) {
+    renderLogs(logEl, rawLogs);
+  }
 }
 window.__refresh = refresh;
 
 async function onStart() { await window.startMCP(); refresh(); }
 async function onStop() { await window.stopMCP(); refresh(); }
 async function onLogin() { await window.loginTailscale(); }
+async function onClearLogs() { if (window.clearLogs) await window.clearLogs(); refresh(); }
+async function onExpand() { if (window.toggleExpand) await window.toggleExpand(); refresh(); }
+
+async function copyLogs(btn) {
+  const logEl = document.getElementById('log');
+  const sel = window.getSelection();
+  const selected = (sel && !sel.isCollapsed && hasLogSelection(logEl)) ? sel.toString() : '';
+  const text = selected || rawLogs;
+  if (!text) return;
+  await window.copyText(text);
+  const old = btn.textContent;
+  btn.textContent = 'Copiado';
+  setTimeout(() => btn.textContent = old, 1200);
+}
+
 let rotateTimer = null;
 async function onRotate(btn) {
   if (btn.dataset.armed !== '1') {
     btn.dataset.armed = '1';
-    btn.textContent = 'Confirmar troca?';
+    btn.textContent = 'Confirmar?';
     btn.style.color = 'var(--amber)';
     clearTimeout(rotateTimer);
     rotateTimer = setTimeout(() => {

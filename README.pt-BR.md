@@ -15,10 +15,11 @@ Conecte **ChatGPT**, **Claude.ai** ou **Gemini** diretamente ao seu PC Windows �
 - **Executável único (~22,5 MB)**: zero dependências externas em runtime; feito em Go puro (`CGO_ENABLED=0`) com Edge WebView2.
 - **Tailscale Funnel embutido (`tsnet`)**: cria o próprio nó Tailscale e expõe uma URL HTTPS fixa `*.ts.net` direto de dentro do app.
 - **URL do Conector pronta**: exibe o link `https://<host>.ts.net/mcp/<token>` pronto para colar no ChatGPT/Claude/Gemini, além de endpoints OAuth2 + PKCE opcionais e botão **Trocar URL** (com confirmação em 2 cliques).
-- **14 Ferramentas MCP nativas**:
-  - **Sistema e Terminal**: `run_command`, `system_info`, `list_processes` (com CPU e RAM), `kill_process`
-  - **Arquivos e Documentos**: `read_file` (texto paginado, imagens no formato `image` do MCP, `.pdf`, `.docx`, `.xlsx`), `write_file`, `edit_file`, `list_directory`, `create_directory`, `move_path`, `get_file_info`, `search_files`
-  - **Desktop Windows**: `take_screenshot` (captura PNG nativa via Win32 `BitBlt`), `clipboard` (`get` / `set` nativo via Win32)
+- **23 Ferramentas MCP nativas**:
+  - **Execução e Sessões**: `run_command` (síncrono ou `background=true` com limpeza via Job Object), `process_session` (`list`, `output`, `input`, `stop`), `kill_process`
+  - **Sistema, Serviços e Rede**: `system_info` (CPU%, RAM, discos, GPU, uptime), `list_processes` (Win32 nativo), `windows_service`, `windows_tasks`, `event_logs`, `network_diag`, `dev_env`
+  - **Arquivos e Documentos**: `read_file` (texto paginado, imagens no formato `image` do MCP, `.pdf`, `.docx`, `.xlsx`), `write_file`, `edit_file`, `list_directory`, `create_directory`, `move_path`, `delete_path` (Lixeira por padrão), `get_file_info`, `search_files` (regex/glob)
+  - **Desktop Windows**: `take_screenshot` (tela principal, `all` monitores ou janela), `clipboard`, `windows_manage` (listar/focar/controlar/abrir/`inspect_ui`), `desktop_input` (mouse/teclado/atalhos via `SendInput`)
 
 ---
 

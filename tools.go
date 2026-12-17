@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/zlib"
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/xml"
@@ -12,14 +11,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -273,62 +269,8 @@ func unescapePDF(s string) string {
 	return r.Replace(s)
 }
 
-func buildTools(cfg *Config, cfgPath string) []ToolDef {
-	return []ToolDef{
-		{
-			Name:        "run_command",
-			Description: "Executa um comando no PowerShell ou cmd.exe e retorna stdout/stderr.",
-			InputSchema: map[string]interface{}{
-				"type": "object",
-				"properties": map[string]interface{}{
-					"command":    map[string]interface{}{"type": "string"},
-					"cwd":        map[string]interface{}{"type": "string"},
-					"shell":      map[string]interface{}{"type": "string"},
-					"timeout_ms": map[string]interface{}{"type": "number"},
-				},
-				"required": []string{"command"},
-			},
-			Run: func(a map[string]interface{}) (ToolResult, error) {
-				cmdStr := strArg(a, "command")
-				if err := assertCommandAllowed(cmdStr, cfg); err != nil {
-					return ToolResult{}, err
-				}
-				cwd := ""
-				if c := strArg(a, "cwd"); c != "" {
-					var err error
-					cwd, err = assertPathAllowed(c, cfg)
-					if err != nil {
-						return ToolResult{}, err
-					}
-				}
-				timeout := time.Duration(intArg(a, "timeout_ms", 30000)) * time.Millisecond
-				ctx, cancel := context.WithTimeout(context.Background(), timeout)
-				defer cancel()
-
-				sh := strings.ToLower(strArg(a, "shell"))
-				var cmd *exec.Cmd
-				if sh == "cmd" || sh == "cmd.exe" {
-					cmd = exec.CommandContext(ctx, "cmd.exe", "/d", "/s", "/c", cmdStr)
-				} else {
-					psCmd := "[Console]::InputEncoding=[Console]::OutputEncoding=$OutputEncoding=[System.Text.UTF8Encoding]::new($false); " + cmdStr
-					cmd = exec.CommandContext(ctx, "powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psCmd)
-				}
-				cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-				if cwd != "" {
-					cmd.Dir = cwd
-				}
-				out, err := cmd.CombinedOutput()
-				code := 0
-				if err != nil {
-					if ee, ok := err.(*exec.ExitError); ok {
-						code = ee.ExitCode()
-					} else {
-						return ToolResult{}, err
-					}
-				}
-				return textResult(fmt.Sprintf("[exit=%d]\n%s", code, string(out))), nil
-			},
-		},
+func buildTools(cfg *Config, cfgPath string, sessMgr *SessionManager) []ToolDef {
+	fsTools := []ToolDef{
 		{
 			Name:        "read_file",
 			Description: "Lê arquivo de texto (paginado), imagem (PNG/JPG/GIF/WEBP/BMP no formato MCP) ou documento (.pdf, .docx, .xlsx).",
@@ -439,7 +381,7 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 		},
 		{
 			Name:        "edit_file",
-			Description: "Substitui texto exato em um arquivo.",
+			Description: "Substitui texto exato em um arquivo (exige correspondência única quando replace_all=false).",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
@@ -462,13 +404,20 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 				src := string(b)
 				oldT := strArg(a, "old_text")
 				newT := strArg(a, "new_text")
-				if !strings.Contains(src, oldT) {
+				if oldT == "" {
+					return ToolResult{}, errors.New("old_text vazio")
+				}
+				cnt := strings.Count(src, oldT)
+				if cnt == 0 {
 					return ToolResult{}, errors.New("old_text não encontrado")
 				}
 				var out string
 				if boolArg(a, "replace_all", false) {
 					out = strings.ReplaceAll(src, oldT, newT)
 				} else {
+					if cnt > 1 {
+						return ToolResult{}, fmt.Errorf("old_text aparece %d vezes; forneça mais contexto ou use replace_all=true", cnt)
+					}
 					out = strings.Replace(src, oldT, newT, 1)
 				}
 				if err := os.WriteFile(p, []byte(out), 0644); err != nil {
@@ -479,11 +428,14 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 		},
 		{
 			Name:        "list_directory",
-			Description: "Lista arquivos e subpastas de um diretório.",
+			Description: "Lista arquivos e subpastas de um diretório (com paginação e detalhes opcionais).",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
-					"path": map[string]interface{}{"type": "string"},
+					"path":    map[string]interface{}{"type": "string"},
+					"offset":  map[string]interface{}{"type": "number"},
+					"limit":   map[string]interface{}{"type": "number"},
+					"details": map[string]interface{}{"type": "boolean"},
 				},
 				"required": []string{"path"},
 			},
@@ -496,13 +448,38 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 				if err != nil {
 					return ToolResult{}, err
 				}
-				var lines []string
-				for _, e := range entries {
+				off := intArg(a, "offset", 0)
+				if off < 0 {
+					off = 0
+				}
+				if off > len(entries) {
+					off = len(entries)
+				}
+				lim := intArg(a, "limit", 500)
+				if lim <= 0 || lim > 2000 {
+					lim = 500
+				}
+				end := off + lim
+				if end > len(entries) {
+					end = len(entries)
+				}
+				details := boolArg(a, "details", false)
+				lines := make([]string, 0, end-off)
+				for _, e := range entries[off:end] {
 					kind := "FILE"
 					if e.IsDir() {
 						kind = "DIR "
 					}
+					if details && !e.IsDir() {
+						if info, err := e.Info(); err == nil {
+							lines = append(lines, fmt.Sprintf("[%s] %s (%d bytes)", kind, e.Name(), info.Size()))
+							continue
+						}
+					}
 					lines = append(lines, fmt.Sprintf("[%s] %s", kind, e.Name()))
+				}
+				if end < len(entries) {
+					lines = append(lines, fmt.Sprintf("...[%d restantes; próximo offset=%d]", len(entries)-end, end))
 				}
 				return textResult(strings.Join(lines, "\n")), nil
 			},
@@ -553,6 +530,47 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 			},
 		},
 		{
+			Name:        "delete_path",
+			Description: "Exclui arquivo ou diretório (envia para a Lixeira por padrão; use recycle=false para exclusão permanente).",
+			InputSchema: map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"path":      map[string]interface{}{"type": "string"},
+					"recursive": map[string]interface{}{"type": "boolean"},
+					"recycle":   map[string]interface{}{"type": "boolean"},
+				},
+				"required": []string{"path"},
+			},
+			Run: func(a map[string]interface{}) (ToolResult, error) {
+				p, err := assertPathAllowed(strArg(a, "path"), cfg)
+				if err != nil {
+					return ToolResult{}, err
+				}
+				info, err := os.Stat(p)
+				if err != nil {
+					return ToolResult{}, err
+				}
+				if info.IsDir() && !boolArg(a, "recursive", false) {
+					return ToolResult{}, errors.New("path é um diretório; informe recursive=true para excluir")
+				}
+				if boolArg(a, "recycle", true) {
+					if err := deleteToRecycleBin(p); err != nil {
+						return ToolResult{}, err
+					}
+					return textResult("ok: enviado para a Lixeira " + p), nil
+				}
+				if info.IsDir() {
+					err = os.RemoveAll(p)
+				} else {
+					err = os.Remove(p)
+				}
+				if err != nil {
+					return ToolResult{}, err
+				}
+				return textResult("ok: removido permanentemente " + p), nil
+			},
+		},
+		{
 			Name:        "get_file_info",
 			Description: "Retorna metadados de arquivo ou diretório.",
 			InputSchema: map[string]interface{}{
@@ -580,13 +598,16 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 		},
 		{
 			Name:        "search_files",
-			Description: "Busca recursiva por nome de arquivo ou texto dentro de um diretório.",
+			Description: "Busca recursiva por nome/glob ou texto/regex dentro de um diretório.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
 					"path":        map[string]interface{}{"type": "string"},
 					"name":        map[string]interface{}{"type": "string"},
+					"glob":        map[string]interface{}{"type": "string"},
 					"text":        map[string]interface{}{"type": "string"},
+					"regex":       map[string]interface{}{"type": "boolean"},
+					"offset":      map[string]interface{}{"type": "number"},
 					"max_results": map[string]interface{}{"type": "number"},
 				},
 				"required": []string{"path"},
@@ -597,36 +618,76 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 					return ToolResult{}, err
 				}
 				nameQ := strings.ToLower(strArg(a, "name"))
-				textQ := strings.ToLower(strArg(a, "text"))
+				globQ := strings.ToLower(strArg(a, "glob"))
+				textQ := strArg(a, "text")
+				textLower := strings.ToLower(textQ)
+				useRegex := boolArg(a, "regex", false)
+				var re *regexp.Regexp
+				if useRegex && textQ != "" {
+					re, err = regexp.Compile(textQ)
+					if err != nil {
+						return ToolResult{}, fmt.Errorf("regex inválida: %w", err)
+					}
+				}
+				off := intArg(a, "offset", 0)
+				if off < 0 {
+					off = 0
+				}
 				maxR := intArg(a, "max_results", 100)
+				if maxR <= 0 || maxR > 1000 {
+					maxR = 100
+				}
+				skipDirs := map[string]bool{
+					".git": true, "node_modules": true, ".venv": true, "venv": true,
+					"dist": true, "target": true, ".next": true, "__pycache__": true,
+				}
 				var hits []string
+				matched := 0
 				_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 					if err != nil || len(hits) >= maxR {
 						return nil
 					}
 					if d.IsDir() {
-						n := d.Name()
-						if n == ".git" || n == "node_modules" {
+						if skipDirs[d.Name()] {
 							return filepath.SkipDir
 						}
 						return nil
 					}
-					if nameQ != "" && !strings.Contains(strings.ToLower(d.Name()), nameQ) {
+					lowName := strings.ToLower(d.Name())
+					if nameQ != "" && !strings.Contains(lowName, nameQ) {
 						return nil
+					}
+					if globQ != "" {
+						ok, _ := filepath.Match(globQ, lowName)
+						if !ok {
+							return nil
+						}
 					}
 					if textQ == "" {
-						hits = append(hits, p)
+						if matched >= off {
+							hits = append(hits, p)
+						}
+						matched++
 						return nil
 					}
-					if info, err := d.Info(); err == nil && info.Size() <= 2<<20 {
+					if info, err := d.Info(); err == nil && info.Size() <= 4<<20 {
 						if b, err := os.ReadFile(p); err == nil {
 							lines := strings.Split(string(b), "\n")
 							for i, l := range lines {
-								if strings.Contains(strings.ToLower(l), textQ) {
-									hits = append(hits, fmt.Sprintf("%s:%d: %s", p, i+1, strings.TrimSpace(l)))
-									if len(hits) >= maxR {
-										break
+								hit := false
+								if re != nil {
+									hit = re.MatchString(l)
+								} else {
+									hit = strings.Contains(strings.ToLower(l), textLower)
+								}
+								if hit {
+									if matched >= off {
+										hits = append(hits, fmt.Sprintf("%s:%d: %s", p, i+1, strings.TrimSpace(l)))
+										if len(hits) >= maxR {
+											break
+										}
 									}
+									matched++
 								}
 							}
 						}
@@ -636,150 +697,12 @@ func buildTools(cfg *Config, cfgPath string) []ToolDef {
 				return textResult(strings.Join(hits, "\n")), nil
 			},
 		},
-		{
-			Name:        "system_info",
-			Description: "Informações do sistema operacional, CPU, arquitetura e host.",
-			InputSchema: map[string]interface{}{"type": "object", "properties": map[string]interface{}{}},
-			Run: func(a map[string]interface{}) (ToolResult, error) {
-				host, _ := os.Hostname()
-				home, _ := os.UserHomeDir()
-				cwd, _ := os.Getwd()
-				b, _ := json.Marshal(map[string]interface{}{
-					"os":       runtime.GOOS,
-					"arch":     runtime.GOARCH,
-					"cpus":     runtime.NumCPU(),
-					"hostname": host,
-					"home":     home,
-					"cwd":      cwd,
-				})
-				return textResult(string(b)), nil
-			},
-		},
-		{
-			Name:        "list_processes",
-			Description: "Lista processos em execução com PID, nome, CPU e RAM.",
-			InputSchema: map[string]interface{}{
-				"type": "object",
-				"properties": map[string]interface{}{
-					"filter": map[string]interface{}{"type": "string"},
-					"limit":  map[string]interface{}{"type": "number"},
-				},
-			},
-			Run: func(a map[string]interface{}) (ToolResult, error) {
-				filter := strings.ToLower(strArg(a, "filter"))
-				limit := intArg(a, "limit", 100)
-				if limit <= 0 || limit > 1000 {
-					limit = 100
-				}
-				ps := `Get-Process | Sort-Object WorkingSet64 -Descending | ForEach-Object { $c = if ($null -ne $_.CPU) { [math]::Round($_.CPU,2) } else { 0 }; $r = [math]::Round($_.WorkingSet64/1MB,1); "PID=$($_.Id) | Name=$($_.ProcessName) | CPU=$($c)s | RAM=$($r)MB" }`
-				cmd := exec.Command("powershell.exe", "-NoLogo", "-NoProfile", "-Command", ps)
-				cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-				out, err := cmd.Output()
-				if err != nil {
-					return ToolResult{}, err
-				}
-				var res []string
-				for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-					line = strings.TrimSpace(line)
-					if line == "" {
-						continue
-					}
-					if filter != "" && !strings.Contains(strings.ToLower(line), filter) {
-						continue
-					}
-					res = append(res, line)
-					if len(res) >= limit {
-						break
-					}
-				}
-				return textResult(strings.Join(res, "\n")), nil
-			},
-		},
-		{
-			Name:        "kill_process",
-			Description: "Encerra um processo pelo PID.",
-			InputSchema: map[string]interface{}{
-				"type":       "object",
-				"properties": map[string]interface{}{"pid": map[string]interface{}{"type": "number"}},
-				"required":   []string{"pid"},
-			},
-			Run: func(a map[string]interface{}) (ToolResult, error) {
-				pid := intArg(a, "pid", 0)
-				if pid <= 0 {
-					return ToolResult{}, errors.New("PID inválido")
-				}
-				cmd := exec.Command("taskkill", "/PID", strconv.Itoa(pid), "/T", "/F")
-				cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-				if out, err := cmd.CombinedOutput(); err != nil {
-					return ToolResult{}, fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
-				}
-				return textResult(fmt.Sprintf("ok: processo %d encerrado", pid)), nil
-			},
-		},
-		{
-			Name:        "take_screenshot",
-			Description: "Captura screenshot da tela principal e retorna como imagem MCP (PNG).",
-			InputSchema: map[string]interface{}{
-				"type": "object",
-				"properties": map[string]interface{}{
-					"path": map[string]interface{}{"type": "string"},
-				},
-			},
-			Run: func(a map[string]interface{}) (ToolResult, error) {
-				pngBytes, w, h, err := captureScreenPNG()
-				if err != nil {
-					return ToolResult{}, err
-				}
-				savePath := ""
-				if raw := strArg(a, "path"); raw != "" {
-					p, err := assertPathAllowed(raw, cfg)
-					if err != nil {
-						return ToolResult{}, err
-					}
-					if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
-						return ToolResult{}, err
-					}
-					if err := os.WriteFile(p, pngBytes, 0644); err != nil {
-						return ToolResult{}, err
-					}
-					savePath = p
-				}
-				meta, _ := json.Marshal(map[string]interface{}{"width": w, "height": h, "path": savePath})
-				return ToolResult{Content: []ContentItem{
-					{Type: "image", Data: base64.StdEncoding.EncodeToString(pngBytes), MimeType: "image/png"},
-					{Type: "text", Text: string(meta)},
-				}}, nil
-			},
-		},
-		{
-			Name:        "clipboard",
-			Description: "Lê (get) ou escreve (set) texto na área de transferência do Windows.",
-			InputSchema: map[string]interface{}{
-				"type": "object",
-				"properties": map[string]interface{}{
-					"action": map[string]interface{}{"type": "string", "enum": []string{"get", "set"}},
-					"text":   map[string]interface{}{"type": "string"},
-				},
-				"required": []string{"action"},
-			},
-			Run: func(a map[string]interface{}) (ToolResult, error) {
-				switch strArg(a, "action") {
-				case "get":
-					t, err := getClipboardText()
-					if err != nil {
-						return ToolResult{}, err
-					}
-					return textResult(t), nil
-				case "set":
-					t := strArg(a, "text")
-					if err := setClipboardText(t); err != nil {
-						return ToolResult{}, err
-					}
-					return textResult(fmt.Sprintf("ok: %d caracteres copiados", len(t))), nil
-				default:
-					return ToolResult{}, errors.New(`action deve ser "get" ou "set"`)
-				}
-			},
-		},
 	}
+
+	var all []ToolDef
+	all = append(all, buildExecTools(cfg, sessMgr)...)
+	all = append(all, fsTools...)
+	all = append(all, buildDesktopTools(cfg)...)
+	all = append(all, buildSystemAndNetTools(sessMgr)...)
+	return all
 }

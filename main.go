@@ -71,6 +71,9 @@ func (a *AppController) StopMCP() {
 		_ = ln.Close()
 	}
 	a.funnel.Stop()
+	if a.mcp != nil {
+		a.mcp.Close()
+	}
 	pushUILog("MCP parado.")
 	if activeUI != nil {
 		activeUI.notifyRefresh()

@@ -42,6 +42,7 @@ type authCode struct {
 type MCPServer struct {
 	cfg      *Config
 	cfgPath  string
+	sessions *SessionManager
 	tools    map[string]ToolDef
 	order    []string
 	mu       sync.Mutex
@@ -50,18 +51,26 @@ type MCPServer struct {
 }
 
 func NewMCPServer(cfg *Config, cfgPath string, onLog func(string)) *MCPServer {
+	sm := NewSessionManager()
 	s := &MCPServer{
-		cfg:     cfg,
-		cfgPath: cfgPath,
-		tools:   make(map[string]ToolDef),
-		codes:   make(map[string]authCode),
-		onLog:   onLog,
+		cfg:      cfg,
+		cfgPath:  cfgPath,
+		sessions: sm,
+		tools:    make(map[string]ToolDef),
+		codes:    make(map[string]authCode),
+		onLog:    onLog,
 	}
-	for _, t := range buildTools(cfg, cfgPath) {
+	for _, t := range buildTools(cfg, cfgPath, sm) {
 		s.tools[t.Name] = t
 		s.order = append(s.order, t.Name)
 	}
 	return s
+}
+
+func (s *MCPServer) Close() {
+	if s.sessions != nil {
+		s.sessions.StopAll()
+	}
 }
 
 func (s *MCPServer) log(msg string) {
@@ -262,7 +271,7 @@ func (s *MCPServer) handleMCP(w http.ResponseWriter, r *http.Request, urlTokenOK
 		writeJSON(w, http.StatusOK, rpcOK(req.ID, map[string]interface{}{
 			"protocolVersion": "2025-03-26",
 			"capabilities":    map[string]interface{}{"tools": map[string]interface{}{}},
-			"serverInfo":      map[string]string{"name": "luma-mcp-commander", "version": "1.0.0"},
+			"serverInfo":      map[string]string{"name": "luma-mcp-commander", "version": "2.0.0"},
 		}))
 	case "notifications/initialized":
 		w.WriteHeader(http.StatusAccepted)
@@ -290,15 +299,16 @@ func (s *MCPServer) handleMCP(w http.ResponseWriter, r *http.Request, urlTokenOK
 		if args == nil {
 			args = map[string]interface{}{}
 		}
-		s.log("tool: " + name)
 		res, err := t.Run(args)
 		if err != nil {
+			s.log("tool: " + name + " -> ERRO: " + err.Error())
 			writeJSON(w, http.StatusOK, rpcOK(req.ID, ToolResult{
 				Content: []ContentItem{{Type: "text", Text: "ERRO: " + err.Error()}},
 				IsError: true,
 			}))
 			return
 		}
+		s.log("tool: " + name + " -> ok")
 		writeJSON(w, http.StatusOK, rpcOK(req.ID, res))
 	default:
 		if req.ID == nil {

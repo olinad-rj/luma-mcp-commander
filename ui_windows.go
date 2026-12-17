@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/jchv/go-webview2"
@@ -39,13 +40,16 @@ type UIState struct {
 	Token       string `json:"token"`
 	Error       string `json:"error"`
 	Logs        string `json:"logs"`
+	Expanded    bool   `json:"expanded"`
+	ToolCount   int    `json:"toolCount"`
 }
 
 type NativeUI struct {
-	app   *AppController
-	wv    webview2.WebView
-	logMu sync.Mutex
-	logs  []string
+	app      *AppController
+	wv       webview2.WebView
+	logMu    sync.Mutex
+	logs     []string
+	expanded bool
 }
 
 var activeUI *NativeUI
@@ -57,11 +61,18 @@ func openBrowser(url string) {
 }
 
 func (ui *NativeUI) setLog(line string) {
+	stamped := "[" + time.Now().Format("15:04:05") + "] " + line
 	ui.logMu.Lock()
-	ui.logs = append(ui.logs, line)
-	if len(ui.logs) > 20 {
-		ui.logs = ui.logs[len(ui.logs)-20:]
+	ui.logs = append(ui.logs, stamped)
+	if len(ui.logs) > 300 {
+		ui.logs = ui.logs[len(ui.logs)-300:]
 	}
+	ui.logMu.Unlock()
+}
+
+func (ui *NativeUI) clearLogs() {
+	ui.logMu.Lock()
+	ui.logs = nil
 	ui.logMu.Unlock()
 }
 
@@ -86,12 +97,11 @@ func applyLumaWindowChrome(hwnd uintptr, w, h int) {
 	if hwnd == 0 {
 		return
 	}
-	// Remove borda/barra nativa do Windows (igual DESIGN_SYSTEM.md 4.1)
 	const gwlStyle = ^uintptr(15) // -16
-	const wsStrip = uintptr(0x00C00000 | 0x00080000 | 0x00040000 | 0x00010000) // WS_CAPTION|WS_SYSMENU|WS_THICKFRAME|WS_MAXIMIZEBOX
+	const wsStrip = uintptr(0x00C00000 | 0x00080000 | 0x00040000 | 0x00010000)
 	style, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlStyle)
 	_, _, _ = procSetWindowLongPtrW.Call(hwnd, gwlStyle, style&^wsStrip)
-	_, _, _ = procSetWindowPos.Call(hwnd, 0, 0, 0, uintptr(w), uintptr(h), 0x0002|0x0004|0x0020) // SWP_NOMOVE|SWP_NOZORDER|SWP_FRAMECHANGED
+	_, _, _ = procSetWindowPos.Call(hwnd, 0, 0, 0, uintptr(w), uintptr(h), 0x0002|0x0004|0x0020)
 
 	dark := uint32(1)
 	round := uint32(2) // DWMWCP_ROUND
@@ -106,13 +116,16 @@ func applyLumaWindowChrome(hwnd uintptr, w, h int) {
 }
 
 func runNativeUI(app *AppController) {
-	const winW, winH = 400, 520
+	const (
+		compactW, compactH   = 440, 600
+		expandedW, expandedH = 640, 760
+	)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
 			Title:  "Luma MCP Commander",
-			Width:  winW,
-			Height: winH,
+			Width:  compactW,
+			Height: compactH,
 			IconId: 1,
 			Center: true,
 		},
@@ -125,19 +138,19 @@ func runNativeUI(app *AppController) {
 	ui := &NativeUI{app: app, wv: w}
 	activeUI = ui
 
-	w.SetSize(winW, winH, webview2.HintFixed)
+	w.SetSize(compactW, compactH, webview2.HintFixed)
 	hwnd := uintptr(w.Window())
-	applyLumaWindowChrome(hwnd, winW, winH)
+	applyLumaWindowChrome(hwnd, compactW, compactH)
 
 	_ = w.Bind("dragWindow", func() {
 		w.Dispatch(func() {
 			_, _, _ = procReleaseCaptureUI.Call()
-			_, _, _ = procSendMessageUI.Call(hwnd, 0x00A1, 2, 0) // WM_NCLBUTTONDOWN, HTCAPTION
+			_, _, _ = procSendMessageUI.Call(hwnd, 0x00A1, 2, 0)
 		})
 	})
 	_ = w.Bind("minimizeWindow", func() {
 		w.Dispatch(func() {
-			_, _, _ = procShowWindowUI.Call(hwnd, 6) // SW_MINIMIZE
+			_, _, _ = procShowWindowUI.Call(hwnd, 6)
 		})
 	})
 	_ = w.Bind("closeWindow", func() {
@@ -145,6 +158,9 @@ func runNativeUI(app *AppController) {
 	})
 	_ = w.Bind("getState", func() UIState {
 		st := app.funnel.Status()
+		ui.logMu.Lock()
+		exp := ui.expanded
+		ui.logMu.Unlock()
 		return UIState{
 			Running:     app.IsRunning(),
 			TunnelState: st.State,
@@ -154,6 +170,8 @@ func runNativeUI(app *AppController) {
 			Token:       app.cfg.Token,
 			Error:       st.Error,
 			Logs:        ui.getLogText(),
+			Expanded:    exp,
+			ToolCount:   len(app.mcp.tools),
 		}
 	})
 	_ = w.Bind("startMCP", func() {
@@ -169,6 +187,26 @@ func runNativeUI(app *AppController) {
 	})
 	_ = w.Bind("copyText", func(text string) error {
 		return setClipboardText(text)
+	})
+	_ = w.Bind("clearLogs", func() {
+		ui.clearLogs()
+		ui.notifyRefresh()
+	})
+	_ = w.Bind("toggleExpand", func() bool {
+		ui.logMu.Lock()
+		ui.expanded = !ui.expanded
+		exp := ui.expanded
+		ui.logMu.Unlock()
+
+		nw, nh := compactW, compactH
+		if exp {
+			nw, nh = expandedW, expandedH
+		}
+		w.Dispatch(func() {
+			w.SetSize(nw, nh, webview2.HintFixed)
+			applyLumaWindowChrome(hwnd, nw, nh)
+		})
+		return exp
 	})
 	_ = w.Bind("rotateToken", func() error {
 		return app.RotateToken()
