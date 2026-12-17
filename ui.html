@@ -514,7 +514,12 @@ setInterval(() => {
   if (isRunning) refresh();
 }, 30000);
 
-window.addEventListener('DOMContentLoaded', refresh);
+window.addEventListener('DOMContentLoaded', async () => {
+  await refresh();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (window.uiReady) window.uiReady();
+  }));
+});
 </script>
 </body>
 </html>

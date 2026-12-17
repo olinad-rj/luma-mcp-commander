@@ -4,6 +4,7 @@ package main
 
 import (
 	_ "embed"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -27,9 +28,36 @@ var (
 	procShowWindowUI        = modUser32.NewProc("ShowWindow")
 	procReleaseCaptureUI    = modUser32.NewProc("ReleaseCapture")
 	procSendMessageUI       = modUser32.NewProc("SendMessageW")
-	procSetWindowRgnUI      = modUser32.NewProc("SetWindowRgn")
-	procCreateRoundRectRgnU = modGdi32.NewProc("CreateRoundRectRgn")
+	procSetWindowRgnUI       = modUser32.NewProc("SetWindowRgn")
+	procCreateRoundRectRgnU  = modGdi32.NewProc("CreateRoundRectRgn")
+	procCreateSolidBrushUI   = modGdi32.NewProc("CreateSolidBrush")
+	procSetClassLongPtrWUI   = modUser32.NewProc("SetClassLongPtrW")
+	procSetWindowsHookExWUI  = modUser32.NewProc("SetWindowsHookExW")
+	procUnhookWindowsHookEx  = modUser32.NewProc("UnhookWindowsHookEx")
+	procCallNextHookExUI     = modUser32.NewProc("CallNextHookEx")
+	procSetForegroundWinUI   = modUser32.NewProc("SetForegroundWindow")
+	procGetCurrentThreadIDUI = modKernel32.NewProc("GetCurrentThreadId")
 )
+
+type cbtCreateWnd struct {
+	Lpcs            *createStructW
+	HwndInsertAfter uintptr
+}
+
+type createStructW struct {
+	LpCreateParams uintptr
+	HInstance      uintptr
+	HMenu          uintptr
+	HwndParent     uintptr
+	Cy             int32
+	Cx             int32
+	Y              int32
+	X              int32
+	Style          int32
+	LpszName       uintptr
+	LpszClass      uintptr
+	DwExStyle      uint32
+}
 
 type UIState struct {
 	Running     bool   `json:"running"`
@@ -123,6 +151,30 @@ func runNativeUI(app *AppController) {
 		compactW, compactH   = 420, 600
 		expandedW, expandedH = 620, 760
 	)
+	// Evita flash branco do WebView2 antes do primeiro paint do HTML
+	_ = os.Setenv("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FF0E1116")
+	darkBrush, _, _ := procCreateSolidBrushUI.Call(0x0016110E) // COLORREF BGR de #0E1116
+
+	var hookHandle uintptr
+	var cloaked bool
+	cbtProc := syscall.NewCallback(func(nCode int32, wParam, lParam uintptr) uintptr {
+		if nCode == 3 && !cloaked && lParam != 0 { // HCBT_CREATEWND
+			cbt := (*cbtCreateWnd)(unsafe.Pointer(lParam))
+			if cbt.Lpcs != nil && cbt.Lpcs.HwndParent == 0 && (uint32(cbt.Lpcs.Style)&0x40000000) == 0 {
+				cloaked = true
+				cloak := uint32(1)
+				_, _, _ = procDwmSetWindowAttr.Call(wParam, 13, uintptr(unsafe.Pointer(&cloak)), 4) // DWMWA_CLOAK
+				if darkBrush != 0 {
+					_, _, _ = procSetClassLongPtrWUI.Call(wParam, ^uintptr(9), darkBrush) // GCLP_HBRBACKGROUND
+				}
+			}
+		}
+		ret, _, _ := procCallNextHookExUI.Call(hookHandle, uintptr(nCode), wParam, lParam)
+		return ret
+	})
+	tid, _, _ := procGetCurrentThreadIDUI.Call()
+	hookHandle, _, _ = procSetWindowsHookExWUI.Call(5, cbtProc, 0, tid) // WH_CBT
+
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
@@ -133,6 +185,9 @@ func runNativeUI(app *AppController) {
 			Center: true,
 		},
 	})
+	if hookHandle != 0 {
+		_, _, _ = procUnhookWindowsHookEx.Call(hookHandle)
+	}
 	if w == nil {
 		return
 	}
@@ -143,7 +198,26 @@ func runNativeUI(app *AppController) {
 
 	w.SetSize(compactW, compactH, webview2.HintFixed)
 	hwnd := uintptr(w.Window())
+	if darkBrush != 0 {
+		_, _, _ = procSetClassLongPtrWUI.Call(hwnd, ^uintptr(9), darkBrush)
+	}
 	applyLumaWindowChrome(hwnd, compactW, compactH)
+
+	var revealOnce sync.Once
+	revealWindow := func() {
+		revealOnce.Do(func() {
+			w.Dispatch(func() {
+				uncloak := uint32(0)
+				_, _, _ = procDwmSetWindowAttr.Call(hwnd, 13, uintptr(unsafe.Pointer(&uncloak)), 4)
+				_, _, _ = procSetForegroundWinUI.Call(hwnd)
+			})
+		})
+	}
+	time.AfterFunc(800*time.Millisecond, revealWindow)
+
+	_ = w.Bind("uiReady", func() {
+		revealWindow()
+	})
 
 	_ = w.Bind("dragWindow", func() {
 		w.Dispatch(func() {
