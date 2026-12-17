@@ -156,14 +156,15 @@ func runNativeUI(app *AppController) {
 	darkBrush, _, _ := procCreateSolidBrushUI.Call(0x0016110E) // COLORREF BGR de #0E1116
 
 	var hookHandle uintptr
-	var cloaked bool
+	var mainHWND uintptr
 	cbtProc := syscall.NewCallback(func(nCode int32, wParam, lParam uintptr) uintptr {
-		if nCode == 3 && !cloaked && lParam != 0 { // HCBT_CREATEWND
+		if nCode == 3 && mainHWND == 0 && lParam != 0 { // HCBT_CREATEWND
 			cbt := (*cbtCreateWnd)(unsafe.Pointer(lParam))
 			if cbt.Lpcs != nil && cbt.Lpcs.HwndParent == 0 && (uint32(cbt.Lpcs.Style)&0x40000000) == 0 {
-				cloaked = true
-				cloak := uint32(1)
-				_, _, _ = procDwmSetWindowAttr.Call(wParam, 13, uintptr(unsafe.Pointer(&cloak)), 4) // DWMWA_CLOAK
+				mainHWND = wParam
+				// Cria fora da tela até o WebView2 terminar de renderizar (zero flash)
+				cbt.Lpcs.X = -32000
+				cbt.Lpcs.Y = -32000
 				if darkBrush != 0 {
 					_, _, _ = procSetClassLongPtrWUI.Call(wParam, ^uintptr(9), darkBrush) // GCLP_HBRBACKGROUND
 				}
@@ -182,7 +183,7 @@ func runNativeUI(app *AppController) {
 			Width:  compactW,
 			Height: compactH,
 			IconId: 1,
-			Center: true,
+			Center: false,
 		},
 	})
 	if hookHandle != 0 {
@@ -196,24 +197,33 @@ func runNativeUI(app *AppController) {
 	ui := &NativeUI{app: app, wv: w}
 	activeUI = ui
 
-	w.SetSize(compactW, compactH, webview2.HintFixed)
 	hwnd := uintptr(w.Window())
 	if darkBrush != 0 {
 		_, _, _ = procSetClassLongPtrWUI.Call(hwnd, ^uintptr(9), darkBrush)
 	}
+	w.SetSize(compactW, compactH, webview2.HintFixed)
 	applyLumaWindowChrome(hwnd, compactW, compactH)
 
 	var revealOnce sync.Once
 	revealWindow := func() {
 		revealOnce.Do(func() {
 			w.Dispatch(func() {
-				uncloak := uint32(0)
-				_, _, _ = procDwmSetWindowAttr.Call(hwnd, 13, uintptr(unsafe.Pointer(&uncloak)), 4)
+				sw, _, _ := procGetSystemMetrics.Call(0) // SM_CXSCREEN
+				sh, _, _ := procGetSystemMetrics.Call(1) // SM_CYSCREEN
+				cx := (int(sw) - compactW) / 2
+				cy := (int(sh) - compactH) / 2
+				if cx < 0 {
+					cx = 0
+				}
+				if cy < 0 {
+					cy = 0
+				}
+				_, _, _ = procSetWindowPos.Call(hwnd, 0, uintptr(cx), uintptr(cy), compactW, compactH, 0x0004|0x0040) // SWP_NOZORDER|SWP_SHOWWINDOW
 				_, _, _ = procSetForegroundWinUI.Call(hwnd)
 			})
 		})
 	}
-	time.AfterFunc(800*time.Millisecond, revealWindow)
+	time.AfterFunc(1500*time.Millisecond, revealWindow)
 
 	_ = w.Bind("uiReady", func() {
 		revealWindow()
