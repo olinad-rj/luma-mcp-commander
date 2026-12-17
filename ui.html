@@ -30,10 +30,6 @@ svg.ico{display:block;flex:none}
   justify-content:space-between;flex:none;cursor:default;
 }
 .logo{display:flex;align-items:center;gap:9px;font-weight:500;font-size:13px}
-.mark{
-  width:22px;height:22px;border-radius:6px;background:var(--blue);
-  color:var(--on-blue);display:grid;place-items:center;
-}
 .logo .v{font-size:11px;color:var(--muted);font-weight:400}
 .wb{display:flex;gap:2px}
 .ib{
@@ -168,11 +164,15 @@ svg.ico{display:block;flex:none}
 <div class="app" id="app" data-state="stopped">
   <div class="tb" onmousedown="if(!event.target.closest('button')) window.dragWindow && window.dragWindow()">
     <div class="logo">
-      <span class="mark">
-        <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>
-        </svg>
-      </span>
+      <svg class="ico" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="1" y="1" width="22" height="22" rx="5.2" fill="#151A21" stroke="#2E3744" stroke-width="0.9"/>
+        <rect x="3.5" y="3.5" width="17" height="17" rx="3.8" fill="#3F6FA8" stroke="#4A7DBA" stroke-width="0.5"/>
+        <path d="M11.2 7.1 C11.8 10.6 13.1 11.9 16.6 12.5 C13.1 13.1 11.8 14.4 11.2 17.9 C10.6 14.4 9.3 13.1 5.8 12.5 C9.3 11.9 10.6 10.6 11.2 7.1 Z" fill="#F2F6FB"/>
+        <path d="M16.8 5.6 C17.0 6.8 17.4 7.2 18.6 7.4 C17.4 7.6 17.0 8.0 16.8 9.2 C16.6 8.0 16.2 7.6 15.0 7.4 C16.2 7.2 16.6 6.8 16.8 5.6 Z" fill="#E8F3EE"/>
+        <circle cx="18.5" cy="18.5" r="3.4" fill="#151A21"/>
+        <circle cx="18.5" cy="18.5" r="2.6" fill="#2B7A5B" stroke="#6FB596" stroke-width="0.6"/>
+        <circle cx="18.5" cy="18.5" r="1.0" fill="#E8F3EE"/>
+      </svg>
       <span>Luma MCP Commander</span>
       <span class="v">v2.0</span>
     </div>
