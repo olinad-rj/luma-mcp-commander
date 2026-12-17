@@ -5,12 +5,12 @@
 <title>Luma MCP Commander</title>
 <style>
 :root{
-  --bg:#0B0E13;--surface:#121820;--surface-2:#1A212B;--surface-3:#1F2A38;
-  --border:#232B36;--border-strong:#2E3845;
-  --text:#EEF1F5;--text-2:#B7C0CC;--text-muted:#8A95A5;--text-faint:#5E6978;
-  --accent:#65A9E8;--accent-light:#8CCBFF;--accent-border:#2E4560;
-  --ok:#4CC38A;--ok-bg:rgba(76,195,138,.12);
-  --warn:#EDA032;--danger:#E5484D;--danger-text:#F2777A;
+  --bg:#0E1116;--card:#151A21;--card-2:#1B222B;--border:#242B35;--border-2:#2E3744;
+  --text:#E8EBF0;--text-2:#AEB6C2;--muted:#7C8696;--faint:#566070;--faint-2:#5C6675;
+  --blue:#3F6FA8;--blue-text:#7FA9DB;--blue-icon:#6C9BD1;--blue-bg:#1C2A3B;--blue-border:#2F4863;--on-blue:#F2F6FB;
+  --green-tile:#2B7A5B;--green-card:#14211C;--green-border:#244036;--green-text:#8FA89D;
+  --green-tag:#6FB596;--green-tag-bg:#16261F;--on-green:#E8F3EE;
+  --red-bg:#2A1B1E;--red-border:#4A2A2F;--red-text:#E08A8E;--amber:#C99A4E;
   --mono:"Cascadia Code","Consolas",monospace;
 }
 *{box-sizing:border-box;user-select:none}
@@ -20,155 +20,162 @@ html,body{
   font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:13px;
   overflow:hidden;
 }
-.app{
-  width:100%;height:100%;
-  background:var(--bg);border:1px solid var(--border);border-radius:16px;
-  display:flex;flex-direction:column;overflow:hidden;
-}
 svg.ico{display:block;flex:none}
+.app{
+  width:100%;height:100%;background:var(--bg);border:1px solid var(--border);
+  border-radius:16px;display:flex;flex-direction:column;overflow:hidden;
+}
 .tb{
-  height:42px;padding:10px 12px 6px 16px;
-  display:flex;align-items:center;justify-content:space-between;flex:none;cursor:default;
+  padding:12px 12px 6px 18px;display:flex;align-items:center;
+  justify-content:space-between;flex:none;cursor:default;
 }
-.tb b{font-weight:500;font-size:13px;display:flex;align-items:center;gap:8px}
-.tb b .logo-ico{color:var(--accent-light)}
-.chip{
-  font-size:11px;font-weight:400;color:var(--text-muted);
-  border:1px solid var(--border);border-radius:99px;padding:1px 8px;
+.logo{display:flex;align-items:center;gap:9px;font-weight:500;font-size:13px}
+.mark{
+  width:22px;height:22px;border-radius:6px;background:var(--blue);
+  color:var(--on-blue);display:grid;place-items:center;
 }
+.logo .v{font-size:11px;color:var(--muted);font-weight:400}
 .wb{display:flex;gap:2px}
 .ib{
   width:26px;height:26px;border:0;border-radius:6px;background:transparent;
-  color:var(--text-muted);display:grid;place-items:center;cursor:pointer;padding:0;
+  color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0;
   transition:background .15s,color .15s;
 }
-.ib:hover{background:var(--surface-2);color:var(--text)}
+.ib:hover{background:var(--card-2);color:var(--text)}
 .ib.close:hover{background:#DC4444;color:#fff}
-.ib.copied{color:var(--ok)}
+.ib.copied{color:var(--green-tag)}
 
-.body{flex:1;min-height:0;padding:6px 14px 14px;display:flex;flex-direction:column;gap:10px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px}
+.body{flex:1;min-height:0;padding:6px 14px 16px;display:flex;flex-direction:column;gap:10px}
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:14px;
+  padding:14px;transition:background .15s,border-color .15s;
+}
 
-.hero-card{display:flex;flex-direction:column;gap:10px}
-.hero{display:flex;align-items:center;gap:14px}
-.ring{
-  width:44px;height:44px;flex:none;border-radius:50%;
-  border:2px solid #737F8E;color:#737F8E;
-  display:grid;place-items:center;transition:.15s;
+.hrow{display:flex;align-items:center;gap:13px}
+.tile{
+  width:44px;height:44px;flex:none;border-radius:12px;background:#3A4350;
+  color:var(--muted);display:grid;place-items:center;transition:background .15s,color .15s;
 }
 .hero .t{flex:1;min-width:0}
-.hero .t .l1{font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px}
-.hero .t .l2{
-  font-size:12px;color:var(--text-muted);margin-top:2px;
+.hero .a{font-size:15px;font-weight:500}
+.hero .b{
+  font-size:12px;color:var(--muted);margin-top:2px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.pill{
-  font-size:11px;font-weight:400;padding:1px 8px;border-radius:99px;
-  color:var(--ok);background:var(--ok-bg);
+.stats{
+  display:none;grid-template-columns:repeat(3,1fr);margin-top:13px;
+  padding-top:11px;border-top:1px solid var(--green-border);
 }
-[data-state=online] .ring{border-color:var(--ok);color:var(--ok);box-shadow:0 0 8px rgba(76,195,138,.6)}
-[data-state=starting] .ring,[data-state=auth] .ring{border-color:var(--warn);color:var(--warn)}
-[data-state=error] .ring{border-color:var(--danger);color:var(--danger-text)}
-[data-state=stopped] .pill,[data-state=starting] .pill,[data-state=auth] .pill,[data-state=error] .pill{display:none}
+.stats div{display:flex;flex-direction:column;gap:1px}
+.stats span{font-size:10.5px;color:var(--green-text)}
+.stats b{font-weight:500;font-size:14px}
+[data-state=online] .hero{background:var(--green-card);border-color:var(--green-border)}
+[data-state=online] .tile{background:var(--green-tile);color:var(--on-green)}
+[data-state=online] .hero .b{color:var(--green-text)}
+[data-state=online] .stats{display:grid}
+[data-state=starting] .tile,[data-state=auth] .tile{background:#8A6A30;color:#FBF3E3}
+[data-state=error] .tile{background:#8F3A3F;color:#FBEAEA}
 
 .auth-bar{
   display:none;align-items:center;justify-content:space-between;gap:10px;
-  padding:8px 10px;border-radius:10px;
-  background:rgba(237,160,50,.10);border:1px solid rgba(237,160,50,.32);
-  font-size:12px;color:var(--warn);
+  margin-top:11px;padding:8px 10px;border-radius:10px;
+  background:#231D14;border:1px solid #4A391D;font-size:12px;color:var(--amber);
 }
 [data-state=auth] .auth-bar{display:flex}
 .btn-warn{
-  border:1px solid rgba(237,160,50,.45);background:rgba(237,160,50,.16);color:var(--warn);
+  border:1px solid #594524;background:#2E2518;color:var(--amber);
   border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;font-weight:500;
   cursor:pointer;white-space:nowrap;transition:background .15s;
 }
-.btn-warn:hover{background:rgba(237,160,50,.26)}
+.btn-warn:hover{background:#3B301E}
 
 .btn{
-  border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);
+  border:1px solid var(--border-2);background:var(--card-2);color:var(--text);
   border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:400;
   display:inline-flex;align-items:center;gap:6px;cursor:pointer;
   transition:background .15s,border-color .15s;flex:none;
 }
-.btn:hover{background:#273240}
-.btn.p{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:500}
-.btn.p:hover{background:var(--accent-light);border-color:var(--accent-light)}
-.btn.d{color:var(--danger-text)}
-.btn.d:hover{background:rgba(229,72,77,.18);border-color:rgba(229,72,77,.45)}
+.btn:hover{background:#252E3A}
+.btn.p{background:var(--blue);border-color:var(--blue);color:var(--on-blue);font-weight:500}
+.btn.p:hover{background:#4A7DBA;border-color:#4A7DBA}
+.btn.d{background:var(--red-bg);border-color:var(--red-border);color:var(--red-text)}
+.btn.d:hover{background:#34222A}
 
-.lbl{font-size:11px;font-weight:400;color:var(--text-muted);margin-bottom:6px;display:flex;justify-content:space-between}
-.lbl .main{color:var(--accent-light)}
+.lbl{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.lbl .m{font-weight:500;font-size:12.5px;display:flex;align-items:center;gap:7px}
+.lbl .m .lnk{color:var(--blue-icon)}
+.lbl .s{font-size:11px;color:var(--muted)}
 .row{display:flex;gap:6px}
 .in{
   flex:1;min-width:0;background:var(--bg);border:1px solid var(--border);
-  border-radius:10px;padding:8px 10px;font:11.5px var(--mono);color:var(--text);
+  border-radius:10px;padding:9px 11px;font:11.5px var(--mono);color:var(--text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text;outline:none;
   transition:border-color .15s;
 }
-.in:focus{border-color:rgba(140,203,255,.45)}
-.help{font-size:11.5px;color:var(--text-muted);margin-top:8px;display:flex;align-items:center;gap:6px}
-.adv{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
-.advh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted)}
+.in:focus{border-color:var(--blue)}
+.help{font-size:11.5px;color:var(--muted);margin-top:9px;display:flex;align-items:center;gap:6px}
+.adv{margin-top:13px;padding-top:11px;border-top:1px solid var(--border)}
+.advh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
 .advh button{
   background:none;border:0;font:inherit;color:inherit;
   display:flex;align-items:center;gap:6px;cursor:pointer;padding:0;
 }
 .advh .chev{transition:transform .15s}
 .adv.open .advh .chev{transform:rotate(180deg)}
-.advh .rot{color:var(--warn)}
+.advh .rot{color:var(--amber)}
 .advb{display:none}
 .adv.open .advb{display:block}
-.mini{display:flex;align-items:center;gap:8px;margin-top:8px}
-.mini .k{width:58px;flex:none;font-size:11px;color:var(--text-muted)}
-.mini .in{padding:5px 9px;font-size:11px}
+.mini{display:flex;align-items:center;gap:8px;margin-top:9px}
+.mini .k{width:50px;flex:none;font-size:11px;color:var(--muted)}
+.mini .in{padding:6px 10px;font-size:11px}
 .sq{
-  width:30px;height:30px;flex:none;border:1px solid var(--border-strong);border-radius:8px;
-  background:var(--surface-2);color:var(--text-2);display:grid;place-items:center;
-  cursor:pointer;padding:0;transition:background .15s,color .15s;
+  width:31px;height:31px;flex:none;border:1px solid var(--border-2);border-radius:9px;
+  background:var(--card-2);color:var(--text-2);display:grid;place-items:center;
+  cursor:pointer;padding:0;transition:background .15s,border-color .15s,color .15s;
 }
-.sq:hover{background:#273240;color:var(--text)}
-.sq.copied{color:var(--ok);border-color:rgba(76,195,138,.45)}
+.sq:hover{background:#252E3A}
+.sq.copied{color:var(--green-tag);border-color:var(--green-border)}
 
 .act{flex:1;min-height:0;display:flex;flex-direction:column}
-.acth{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-.acth b{font-weight:500;font-size:12.5px;display:flex;align-items:center;gap:7px}
-.live{width:6px;height:6px;border-radius:50%;background:#737F8E;transition:.15s}
-[data-state=online] .live{background:var(--ok);box-shadow:0 0 8px rgba(76,195,138,.6)}
-[data-state=starting] .live,[data-state=auth] .live{background:var(--warn)}
-[data-state=error] .live{background:var(--danger)}
-.flt{display:flex;gap:6px;margin-bottom:8px}
+.logh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.logh b{font-weight:500;font-size:12.5px}
+.seg{display:flex;gap:6px;margin-bottom:9px}
 .f{
-  font-size:11px;padding:2px 9px;border-radius:99px;border:1px solid var(--border);
-  background:none;color:var(--text-muted);cursor:pointer;font-family:inherit;
+  font:inherit;font-size:11px;padding:3px 10px;border-radius:99px;
+  border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;
   transition:background .15s,border-color .15s,color .15s;
 }
-.f.on{background:var(--surface-3);color:var(--accent-light);border-color:var(--accent-border)}
+.f.on{background:var(--blue-bg);border-color:var(--blue-border);color:var(--blue-text)}
 .log{
-  flex:1;min-height:0;background:var(--bg);border:1px solid var(--border);border-radius:10px;
-  padding:8px 10px;font:11px/1.7 var(--mono);color:var(--text-2);
-  overflow-y:auto;user-select:text;cursor:text;white-space:pre-wrap;
-  word-break:break-word;overflow-wrap:anywhere;
+  flex:1;min-height:0;background:var(--bg);border:1px solid var(--border);
+  border-radius:10px;padding:6px 0;font:11px/1.5 var(--mono);color:var(--text-2);
+  overflow-y:auto;user-select:text;cursor:text;
 }
 .log::-webkit-scrollbar{width:7px}
 .log::-webkit-scrollbar-track{background:transparent}
 .log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
-.log::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.24)}
-.log-line{user-select:text}
-.log .ts{color:var(--text-faint);margin-right:8px;user-select:text}
-.log .ok{color:var(--ok)}.log .tool{color:var(--accent-light)}.log .err{color:var(--danger-text)}
+.ln{display:flex;gap:9px;align-items:flex-start;padding:3px 11px;user-select:text}
+.ln i{font-style:normal;color:var(--faint);flex:none;line-height:16px;user-select:text}
+.ln .msg{flex:1;min-width:0;word-break:break-word;overflow-wrap:anywhere;line-height:16px;user-select:text}
+.tag{font:9.5px/16px "Inter","Segoe UI",sans-serif;padding:0 6px;border-radius:5px;flex:none;height:16px}
+.sy{background:var(--card-2);color:var(--muted)}
+.ok{background:var(--green-tag-bg);color:var(--green-tag)}
+.tg{background:var(--blue-bg);color:var(--blue-text)}
+.er{background:var(--red-bg);color:var(--red-text)}
 </style>
 </head>
 <body>
 <div class="app" id="app" data-state="stopped">
   <div class="tb" onmousedown="if(!event.target.closest('button')) window.dragWindow && window.dragWindow()">
-    <b>
-      <svg class="ico logo-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>
-      </svg>
+    <div class="logo">
+      <span class="mark">
+        <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>
+        </svg>
+      </span>
       <span>Luma MCP Commander</span>
-      <span class="chip" id="toolChip">23 tools</span>
-    </b>
+      <span class="v">v2.0</span>
+    </div>
     <div class="wb">
       <button class="ib" title="Minimizar" onclick="window.minimizeWindow && window.minimizeWindow()">
         <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
@@ -180,32 +187,43 @@ svg.ico{display:block;flex:none}
   </div>
 
   <div class="body">
-    <div class="card hero-card">
-      <div class="hero">
-        <div class="ring">
-          <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="card hero">
+      <div class="hrow">
+        <div class="tile">
+          <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1 -5 -5l1.5 -1.5z"/>
             <path d="M17 12l-5 -5l1.5 -1.5a3.536 3.536 0 1 1 5 5l-1.5 1.5z"/>
             <path d="M3 21l2.5 -2.5M18.5 5.5l2.5 -2.5M10 11l-2 2M13 14l-2 2"/>
           </svg>
         </div>
         <div class="t">
-          <div class="l1"><span id="stTxt">Servidor parado</span><span class="pill">Funnel ativo</span></div>
-          <div class="l2" id="stSub">Pronto para iniciar</div>
+          <div class="a" id="stTxt">Servidor parado</div>
+          <div class="b" id="stSub">Pronto para iniciar</div>
         </div>
         <button class="btn p" id="toggle" onclick="onToggle()">
           <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16l13 -8z"/></svg>
           <span>Iniciar</span>
         </button>
       </div>
-      <div class="auth-bar" id="authBar">
+      <div class="auth-bar">
         <span>Autentique o dispositivo no Tailscale</span>
         <button class="btn-warn" onclick="onLogin()">Entrar no Tailscale</button>
+      </div>
+      <div class="stats">
+        <div><span>Tools</span><b id="stTools">23</b></div>
+        <div><span>Chamadas</span><b id="calls">0</b></div>
+        <div><span>Ativo há</span><b id="up">0 min</b></div>
       </div>
     </div>
 
     <div class="card">
-      <div class="lbl"><span class="main">URL do conector</span><span>ChatGPT · Claude · Gemini</span></div>
+      <div class="lbl">
+        <span class="m">
+          <svg class="ico lnk" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l6 -6"/><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"/><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"/></svg>
+          <span>URL do conector</span>
+        </span>
+        <span class="s">ChatGPT · Claude · Gemini</span>
+      </div>
       <div class="row">
         <input class="in" id="uTok" readonly placeholder="Inicie o servidor para gerar a URL...">
         <button class="btn p" onclick="copyField('uTok', this)">
@@ -217,7 +235,6 @@ svg.ico{display:block;flex:none}
         <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>
         <span>Contém o token. Não compartilhe.</span>
       </div>
-
       <div class="adv" id="adv">
         <div class="advh">
           <button id="advBtn" onclick="document.getElementById('adv').classList.toggle('open')">
@@ -252,8 +269,8 @@ svg.ico{display:block;flex:none}
     </div>
 
     <div class="card act">
-      <div class="acth">
-        <b><span class="live"></span>Atividade</b>
+      <div class="logh">
+        <b>Atividade</b>
         <div class="wb">
           <button class="ib" id="cpLog" title="Copiar log" onclick="copyLogs(this)">
             <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"/></svg>
@@ -266,10 +283,10 @@ svg.ico{display:block;flex:none}
           </button>
         </div>
       </div>
-      <div class="flt">
+      <div class="seg">
         <button class="f on" data-f="all" onclick="setFilter('all', this)">Tudo</button>
-        <button class="f" data-f="tool" onclick="setFilter('tool', this)">Tools</button>
-        <button class="f" data-f="err" onclick="setFilter('err', this)">Erros</button>
+        <button class="f" data-f="tg" onclick="setFilter('tg', this)">Tools</button>
+        <button class="f" data-f="er" onclick="setFilter('er', this)">Erros</button>
       </div>
       <div class="log" id="log" tabindex="0"></div>
     </div>
@@ -285,10 +302,7 @@ const icoMin = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill
 const icoEye = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg>';
 const icoEyeOff = '<svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87"/><path d="M3 3l18 18"/></svg>';
 
-let rawLogs = '';
-let filter = 'all';
-let isRunning = false;
-
+const tagName = { sy: 'sistema', ok: 'online', tg: 'tool', er: 'erro' };
 const labels = {
   stopped: 'Servidor parado',
   starting: 'Conectando…',
@@ -297,6 +311,10 @@ const labels = {
   error: 'Erro'
 };
 
+let rawLogs = '';
+let filter = 'all';
+let isRunning = false;
+
 function mapState(s) {
   if (!s.running) return 'stopped';
   if (s.tunnelState === 'auth_needed') return 'auth';
@@ -304,11 +322,33 @@ function mapState(s) {
   return 'stopped';
 }
 
-function classifyLine(line) {
-  if (line.includes('ERRO') || line.includes('Erro')) return 'err';
-  if (line.includes('Online!')) return 'ok';
-  if (line.includes('tool:')) return 'tool';
-  return '';
+function fmtUptime(sec) {
+  const m = Math.floor((sec || 0) / 60);
+  if (m < 60) return m + ' min';
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  return rm > 0 ? `${h} h ${rm} min` : `${h} h`;
+}
+
+function parseLogLine(line) {
+  let ts = '';
+  let msg = line;
+  const m = line.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/);
+  if (m) {
+    ts = m[1];
+    msg = m[2];
+  }
+  let tag = 'sy';
+  if (msg.includes('ERRO') || msg.includes('Erro')) {
+    tag = 'er';
+    msg = msg.replace(/^Chamada tool:\s*/, '');
+  } else if (msg.includes('Online!')) {
+    tag = 'ok';
+  } else if (msg.includes('tool:')) {
+    tag = 'tg';
+    msg = msg.replace(/^Chamada tool:\s*/, '').replace(/^tool:\s*/, '');
+  }
+  return { ts, tag, msg };
 }
 
 function hasLogSelection(logEl) {
@@ -317,14 +357,10 @@ function hasLogSelection(logEl) {
   return logEl.contains(sel.anchorNode) || logEl.contains(sel.focusNode);
 }
 
-function filteredLines() {
-  const list = (rawLogs || '').split('\n').filter(Boolean);
-  return list.filter(line => {
-    const cls = classifyLine(line);
-    if (filter === 'tool') return cls === 'tool';
-    if (filter === 'err') return cls === 'err';
-    return true;
-  });
+function filteredEntries() {
+  return (rawLogs || '').split('\n').filter(Boolean)
+    .map(parseLogLine)
+    .filter(e => filter === 'all' || e.tag === filter);
 }
 
 function renderLogs() {
@@ -332,29 +368,31 @@ function renderLogs() {
   if (hasLogSelection(logEl)) return;
   const nearBottom = (logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight) < 28;
   logEl.innerHTML = '';
-  const items = filteredLines();
+  const items = filteredEntries();
   if (items.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'log-line';
-    empty.style.color = 'var(--text-faint)';
-    empty.textContent = filter === 'all' ? "Pronto. Clique em 'Iniciar' para conectar." : 'Sem registros neste filtro.';
-    logEl.appendChild(empty);
+    const d = document.createElement('div');
+    d.className = 'ln';
+    const sp = document.createElement('span');
+    sp.className = 'msg';
+    sp.style.color = 'var(--faint)';
+    sp.textContent = filter === 'all' ? "Pronto. Clique em 'Iniciar' para conectar." : 'Sem registros neste filtro.';
+    d.appendChild(sp);
+    logEl.appendChild(d);
     return;
   }
-  for (const line of items) {
-    const div = document.createElement('div');
-    const cls = classifyLine(line);
-    div.className = 'log-line' + (cls ? ' ' + cls : '');
-    const m = line.match(/^\[(\d{2}:\d{2}:\d{2})\]\s*(.*)$/);
-    if (m) {
-      const ts = document.createElement('span');
-      ts.className = 'ts';
-      ts.textContent = m[1];
-      div.append(ts, m[2]);
-    } else {
-      div.textContent = line;
-    }
-    logEl.appendChild(div);
+  for (const item of items) {
+    const d = document.createElement('div');
+    d.className = 'ln';
+    const t = document.createElement('i');
+    t.textContent = item.ts || '--:--:--';
+    const g = document.createElement('span');
+    g.className = 'tag ' + item.tag;
+    g.textContent = tagName[item.tag];
+    const m = document.createElement('span');
+    m.className = 'msg';
+    m.textContent = item.msg;
+    d.append(t, g, m);
+    logEl.appendChild(d);
   }
   if (nearBottom) logEl.scrollTop = logEl.scrollHeight;
 }
@@ -379,7 +417,10 @@ async function refresh() {
   tgl.className = 'btn ' + (active ? 'd' : 'p');
   tgl.innerHTML = (active ? icoStop : icoPlay) + '<span>' + (active ? 'Parar' : 'Iniciar') + '</span>';
 
-  if (s.toolCount) $('#toolChip').textContent = s.toolCount + ' tools';
+  if (s.toolCount != null) $('#stTools').textContent = s.toolCount;
+  if (s.callCount != null) $('#calls').textContent = s.callCount;
+  $('#up').textContent = fmtUptime(s.uptimeSec);
+
   const expBtn = $('#expLog');
   expBtn.innerHTML = s.expanded ? icoMin : icoMax;
   expBtn.title = s.expanded ? 'Compactar' : 'Expandir';
@@ -442,7 +483,7 @@ async function copyLogs(btn) {
   const logEl = $('#log');
   const sel = window.getSelection();
   const selected = (sel && !sel.isCollapsed && hasLogSelection(logEl)) ? sel.toString() : '';
-  const text = selected || filteredLines().join('\n');
+  const text = selected || filteredEntries().map(e => `[${e.ts}] ${e.msg}`).join('\n');
   if (!text) return;
   await copyTextSafe(text);
   btn.classList.add('copied');
@@ -468,6 +509,10 @@ async function onRotate(btn) {
   await window.rotateToken();
   refresh();
 }
+
+setInterval(() => {
+  if (isRunning) refresh();
+}, 30000);
 
 window.addEventListener('DOMContentLoaded', refresh);
 </script>

@@ -43,6 +43,8 @@ type UIState struct {
 	Logs        string `json:"logs"`
 	Expanded    bool   `json:"expanded"`
 	ToolCount   int    `json:"toolCount"`
+	CallCount   int64  `json:"callCount"`
+	UptimeSec   int64  `json:"uptimeSec"`
 }
 
 type NativeUI struct {
@@ -174,6 +176,8 @@ func runNativeUI(app *AppController) {
 			Logs:        ui.getLogText(),
 			Expanded:    exp,
 			ToolCount:   len(app.mcp.tools),
+			CallCount:   app.mcp.CallCount(),
+			UptimeSec:   app.UptimeSec(),
 		}
 	})
 	_ = w.Bind("startMCP", func() {

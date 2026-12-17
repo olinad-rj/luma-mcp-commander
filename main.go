@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"time"
 )
 
 type AppController struct {
@@ -13,10 +14,20 @@ type AppController struct {
 	cfgPath string
 	mcp     *MCPServer
 	funnel  *TailscaleFunnel
-	mu      sync.Mutex
-	running bool
-	localS  *http.Server
-	localLn net.Listener
+	mu        sync.Mutex
+	running   bool
+	startedAt time.Time
+	localS    *http.Server
+	localLn   net.Listener
+}
+
+func (a *AppController) UptimeSec() int64 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.running || a.startedAt.IsZero() {
+		return 0
+	}
+	return int64(time.Since(a.startedAt).Seconds())
 }
 
 func (a *AppController) IsRunning() bool {
@@ -42,6 +53,7 @@ func (a *AppController) StartMCP() {
 	a.localLn = ln
 	a.localS = hs
 	a.running = true
+	a.startedAt = time.Now()
 	a.mu.Unlock()
 
 	go func() {
@@ -62,6 +74,7 @@ func (a *AppController) StopMCP() {
 	a.localS = nil
 	a.localLn = nil
 	a.running = false
+	a.startedAt = time.Time{}
 	a.mu.Unlock()
 
 	if hs != nil {

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -45,9 +46,10 @@ type MCPServer struct {
 	sessions *SessionManager
 	tools    map[string]ToolDef
 	order    []string
-	mu       sync.Mutex
-	codes    map[string]authCode
-	onLog    func(string)
+	mu        sync.Mutex
+	codes     map[string]authCode
+	onLog     func(string)
+	callCount atomic.Int64
 }
 
 func NewMCPServer(cfg *Config, cfgPath string, onLog func(string)) *MCPServer {
@@ -65,6 +67,10 @@ func NewMCPServer(cfg *Config, cfgPath string, onLog func(string)) *MCPServer {
 		s.order = append(s.order, t.Name)
 	}
 	return s
+}
+
+func (s *MCPServer) CallCount() int64 {
+	return s.callCount.Load()
 }
 
 func (s *MCPServer) Close() {
@@ -299,6 +305,7 @@ func (s *MCPServer) handleMCP(w http.ResponseWriter, r *http.Request, urlTokenOK
 		if args == nil {
 			args = map[string]interface{}{}
 		}
+		s.callCount.Add(1)
 		res, err := t.Run(args)
 		if err != nil {
 			s.log("tool: " + name + " -> ERRO: " + err.Error())
