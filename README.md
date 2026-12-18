@@ -12,7 +12,7 @@ Connect **ChatGPT**, **Claude.ai**, or **Gemini** directly to your Windows PC—
 
 ## Features
 
-- **Single `.exe` (~22.5 MB)**: Zero external runtime dependencies; built in pure Go (`CGO_ENABLED=0`) with Edge WebView2.
+- **Single `.exe` (~5.6 MB with UPX / ~19.1 MB unpacked)**: Zero external runtime dependencies; built in pure Go (`CGO_ENABLED=0`) with Edge WebView2 and Tailscale `ts_omit_*` build tags.
 - **Built-in Tailscale Funnel (`tsnet`)**: Starts its own Tailscale node and exposes a fixed HTTPS `*.ts.net` endpoint directly from the app.
 - **One-click Connector URL**: Generates the ready-to-paste `https://<host>.ts.net/mcp/<token>` URL, plus optional OAuth2 + PKCE endpoints and instant token rotation (*Trocar URL*).
 - **23 Native MCP Tools**:
@@ -39,7 +39,5 @@ Connect **ChatGPT**, **Claude.ai**, or **Gemini** directly to your Windows PC—
 Requires **Go 1.24+** on Windows:
 
 ```powershell
-go test -v ./...
-$env:CGO_ENABLED = "0"
-go build -ldflags="-s -w -H=windowsgui" -o "Luma MCP Commander.exe" .
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
